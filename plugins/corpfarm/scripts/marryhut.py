@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Knowledge base tools for kb/ (plain markdown; Obsidian-friendly when Obsidian is there).
-  kb.py index [kb]        rebuild kb/INDEX.md (the map), print gaps, exit 1 if any
-  kb.py find <words...>   top 5 notes by title, description, tags, path (cheap: read these, not the folder)
+"""Knowledge base tools for .marryhut/ (plain markdown; Obsidian-friendly when Obsidian is there).
+  marryhut.py index [dir]        rebuild .marryhut/INDEX.md (the map), print gaps, exit 1 if any
+  marryhut.py find <words...>   top 5 notes by title, description, tags, path (cheap: read these, not the folder)
 Frontmatter per note: title, description (one line), type, tags (comma list). Notes stay under 2.8 KB.
-Obsidian mode (links as [[name]]) when kb/.obsidian exists or the `obsidian` CLI is on PATH; else relative markdown links."""
+Obsidian mode (links as [[name]]) when .marryhut/.obsidian exists or the `obsidian` CLI is on PATH; else relative markdown links."""
 import re, shutil, sys
 from pathlib import Path
 
-ROOT = Path("kb")
+ROOT = Path(".marryhut")
 MAX = 2800
 EXEMPT = {"INDEX", "status"}  # the map and the append-only history
 
@@ -53,7 +53,7 @@ def index():
         title = d.get("title") or p.stem
         line = f"- {link(p, title)} — {d.get('description', '')}" + (f" `{d['type']}`" if d.get("type") else "")
         groups.setdefault(rel.parent.as_posix(), []).append(line)
-    out = ["---", "title: Map", "description: Every note, one line each. Use `kb.py find` first.", "type: map", "---", "# Map"]
+    out = ["---", "title: Map", "description: Every note, one line each. Use `marryhut.py find` first.", "type: map", "---", "# Map"]
     for g in sorted(groups):
         out += ["", f"## {'root' if g == '.' else g}", *groups[g]]
     (ROOT / "INDEX.md").write_text("\n".join(out) + "\n", encoding="utf-8")

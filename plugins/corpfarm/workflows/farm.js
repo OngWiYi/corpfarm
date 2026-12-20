@@ -177,9 +177,9 @@ async function main() {
   }
   let shelved = null
   if (final.pass && !A.dry && !A.noMarry && !isCapped) {
-    // Marry the librarian files what this run learned into kb/ and rebuilds the map. Nothing new: NONE.
+    // Marry the librarian files what this run learned into .marryhut/ and rebuilds the map. Nothing new: NONE.
     shelved = await call(
-      `Goal note: ${A.goal}. It passed. File anything new this run taught (a decision, a fact, a rule), set the goal note's status to built, add one line to kb/status.md, rebuild the map.`,
+      `Goal note: ${A.goal}. It passed. File anything new this run taught (a decision, a fact, a rule), set the goal note's status to built, add one line to .marryhut/status.md, rebuild the map.`,
       { type: 'marry', schema: obj({ changed: { type: 'string' } }) },
     ).catch(() => null)
   }
