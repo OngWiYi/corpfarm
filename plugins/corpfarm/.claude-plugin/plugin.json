@@ -1,0 +1,5 @@
+{
+  "name": "corpfarm",
+  "description": "Define a goal, build it with a lead, planners, workers and gates. A panel shows context left and every worker.",
+  "types": "./types/index.d.ts"
+}

@@ -1,0 +1,12 @@
+{
+  "name": "corpfarm",
+  "owner": { "name": "PotatoCabbage" },
+  "plugins": [
+    {
+      "name": "corpfarm",
+      "source": "./plugins/corpfarm",
+      "description": "Goal notes in plain markdown, a lead splits and judges, planners plan, workers build, gates check. No external services.",
+      "author": { "name": "PotatoCabbage" }
+    }
+  ]
+}
