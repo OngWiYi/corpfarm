@@ -13,7 +13,7 @@ type Status = Worker['state'] | 'idle'
 const COLOR: Record<Status, string> = { run: 'yellow', done: 'green', fail: 'red', stop: 'gray', idle: 'gray' }
 const MARK: Record<Status, string> = { run: '…', done: '✓', fail: '✗', stop: '–', idle: ' ' }
 // Every role keeps a fixed row. Only its status changes.
-const ROSTER = ['critic', 'lead', 'marry', 'planner', 'auditor', 'dev', 'qa', 'ui', 'security', 'gate']
+const ROSTER = ['toxic-queen', 'megalord', 'marry', 'micromanager', 'backstabber', 'dev', 'qa', 'ui', 'security', 'gate']
 
 // One row's status from all the workers that held that role: running wins, else the latest.
 function seat(role: string, list: Worker[]): { state: Status; n: number; w?: Worker } {

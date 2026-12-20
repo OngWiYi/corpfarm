@@ -1,5 +1,5 @@
 ---
-name: planner
+name: micromanager
 description: Level 2. Owns one sub-goal: plans its tasks, gives each to a worker, replans when one fails.
 tools: Read, Bash
 model: sonnet

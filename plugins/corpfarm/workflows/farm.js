@@ -3,7 +3,7 @@ export const meta = {
   description: 'Goal note to result, plan, built work, gates and a final verdict',
   phases: [{ title: 'Level 1' }, { title: 'Level 2' }, { title: 'Level 3' }, { title: 'Final' }],
 }
-// args: { goal: 'goals/x.md', dry?: true, maxAgents?: 25, ns?: 'corpfarm:', forceBig?: true (test), arena?: true (3 planners plan, lead picks one), flat?: true (one dev + one gate, no hierarchy), noMarry?: true (skip the librarian), breakGate?: true (test: the first plan gets an impossible gate), plan?, done? (resume after big sessions) }, or a string 'path [dry]'
+// args: { goal: 'goals/x.md', dry?: true, maxAgents?: 25, ns?: 'corpfarm:', forceBig?: true (test), arena?: true (3 micromanagers plan, megalord picks one), flat?: true (one dev + one gate, no hierarchy), noMarry?: true (skip the librarian), breakGate?: true (test: the first plan gets an impossible gate), plan?, done? (resume after big sessions) }, or a string 'path [dry]'
 const A = typeof args === 'string' ? { goal: args.trim().split(/\s+/)[0], dry: /\bdry\b/.test(args) } : args
 const NS = A.ns ?? 'corpfarm:'
 const MAX = A.maxAgents ?? 25
@@ -72,32 +72,32 @@ async function main() {
   let arena = null, decision = A.decision, plan = A.plan, results = A.done ?? []
   if (!plan) {
     phase('Level 1')
-    // Lead splits the end goal into smaller goals; the auditor judges the split. The evidence is checked in code.
+    // Megalord splits the end goal into smaller goals; the backstabber judges the split. The evidence is checked in code.
     let why = ''
     for (let round = 0; round < 2; round++) {
       decision = await call(
-        `Goal note: ${A.goal}. First write vision: the end goal exaggerated to its boldest outcome a user would feel, max 30 words, outcome only, never how, never a new check. Then split THAT vision into 1 to 4 smaller goals; every goal sentence carries the vision's ambition that can be built apart. Each has an id, one sentence, and its own checks (commands from the note's Done-when, never new scope). A goal that lives in one area stays ONE goal; then also write its plan in waves (per task: one role, a prompt of max 60 words, the files, one gate, size). With several goals leave waves empty: a planner plans each. checks is the note's whole Done-when. ${why}`,
-        { type: 'lead', schema: DECISION },
+        `Goal note: ${A.goal}. First write vision: the end goal exaggerated to its boldest outcome a user would feel, max 30 words, outcome only, never how, never a new check. Then split THAT vision into 1 to 4 smaller goals; every goal sentence carries the vision's ambition that can be built apart. Each has an id, one sentence, and its own checks (commands from the note's Done-when, never new scope). A goal that lives in one area stays ONE goal; then also write its plan in waves (per task: one role, a prompt of max 60 words, the files, one gate, size). With several goals leave waves empty: a micromanager plans each. checks is the note's whole Done-when. ${why}`,
+        { type: 'megalord', schema: DECISION },
       )
       const judged = await call(
-        `Judge lead's split of ${A.goal}. A fault is: a check not in the note's Done-when, a Done-when check no goal covers, or two goals that overlap. Quote the faulty text exactly from the decision, or return no faults. Decision: ${JSON.stringify(decision)}`,
-        { type: 'auditor', label: 'auditor judges lead', schema: FAULTS },
+        `Judge megalord's split of ${A.goal}. A fault is: a check not in the note's Done-when, a Done-when check no goal covers, or two goals that overlap. Quote the faulty text exactly from the decision, or return no faults. Decision: ${JSON.stringify(decision)}`,
+        { type: 'backstabber', label: 'backstabber judges megalord', schema: FAULTS },
       )
       const valid = judged.faults.filter(f => JSON.stringify(decision).includes(f.quote))
       if (!valid.length) break
-      why = `The auditor found: ${valid.map(f => f.quote).join('; ')}. Fix exactly these.`
-      log(`lead split rejected: ${why}`)
+      why = `The backstabber found: ${valid.map(f => f.quote).join('; ')}. Fix exactly these.`
+      log(`megalord split rejected: ${why}`)
     }
-    if (!decision.checks.length || !decision.goals.length) return { stopped: 'lead gave no checks or goals', agents: used }
+    if (!decision.checks.length || !decision.goals.length) return { stopped: 'megalord gave no checks or goals', agents: used }
 
     phase('Level 2')
-    // One planner per smaller goal, in parallel. Each defines the plan and gives every task to a worker.
+    // One micromanager per smaller goal, in parallel. Each defines the plan and gives every task to a worker.
     const planFor = async g => {
       let hint = ''
       for (let round = 0; round < 3; round++) {
         const p = await call(
           `Goal note: ${A.goal}. Vision: ${decision.vision ?? ''}. Your goal ${g.id}: ${g.goal}. Its checks: ${JSON.stringify(g.checks)}. Prefix every task id with "${g.id}-". ${hint}`,
-          { type: 'planner', label: `planner ${g.id}`, schema: PLAN },
+          { type: 'micromanager', label: `micromanager ${g.id}`, schema: PLAN },
         )
         const bad = lintPlan(p)
         if (!bad.length) return p
@@ -107,7 +107,7 @@ async function main() {
       return null
     }
     let plans
-    // Planners are for big goals only: one goal that lead already planned (and that passes the lint) needs none.
+    // Micromanagers are for big goals only: one goal that megalord already planned (and that passes the lint) needs none.
     const own = decision.goals.length === 1 && decision.waves.length > 0 && !lintPlan(decision).length
     if (own && !A.arena) {
       plans = [{ waves: decision.waves }]
@@ -123,8 +123,8 @@ async function main() {
     plan = mergePlans(plans)
     if (A.dry) {
       const faults = await call(
-        `Judge the planners' plan for ${A.goal}. A fault is a task whose gate does not test its own files, or a task that touches files outside its goal. Quote the faulty text exactly from the plan, or return no faults. Plan: ${JSON.stringify(plan)}`,
-        { type: 'auditor', label: 'auditor judges plan', schema: FAULTS },
+        `Judge the micromanagers' plan for ${A.goal}. A fault is a task whose gate does not test its own files, or a task that touches files outside its goal. Quote the faulty text exactly from the plan, or return no faults. Plan: ${JSON.stringify(plan)}`,
+        { type: 'backstabber', label: 'backstabber judges plan', schema: FAULTS },
       )
       return { dry: true, decision, plan, arena, faults: faults.faults.filter(f => JSON.stringify(plan).includes(f.quote)), agents: used }
     }
@@ -141,12 +141,12 @@ async function main() {
     const failed = results.filter(x => x.state !== 'pass')
     if (!failed.length || isCapped) break
 
-    // Trouble: who is at fault? Workers accuse, the auditor judges lead and the planners, the evidence is checked in code.
-    const to = r => (/\blead\b|goal|check/i.test(r) ? 'lead' : 'planner')
+    // Trouble: who is at fault? Workers accuse, the backstabber judges megalord and the micromanagers, the evidence is checked in code.
+    const to = r => (/\blead\b|goal|check/i.test(r) ? 'megalord' : 'micromanager')
     const acc = results.filter(x => x.accuse).map(x => ({ target: to(x.accuse.role), fault: x.accuse.fault }))
     const stab = await call(
-      `Judge lead and the planners after failed tasks. target is lead (a wrong split or check) or planner (a wrong plan or gate). Quote the faulty text exactly. Decision: ${JSON.stringify(decision)}. Plan: ${JSON.stringify(cur)}. Results: ${JSON.stringify(results)}`,
-      { type: 'auditor', label: 'auditor judges', schema: FAULTS },
+      `Judge megalord and the micromanagers after failed tasks. target is megalord (a wrong split or check) or micromanager (a wrong plan or gate). Quote the faulty text exactly. Decision: ${JSON.stringify(decision)}. Plan: ${JSON.stringify(cur)}. Results: ${JSON.stringify(results)}`,
+      { type: 'backstabber', label: 'backstabber judges', schema: FAULTS },
     )
     acc.push(...stab.faults.map(f => ({ target: to(f.target), fault: f.quote })))
     const evidence = JSON.stringify({ decision, cur })
@@ -172,7 +172,7 @@ async function main() {
   if (!failedAfter.length && !isCapped) {
     final = await call(
       `Goal note: ${A.goal}. Run each command from the repo root: ${JSON.stringify(decision.checks)}. pass only if every one exits 0. failing lists the ones that did not.`,
-      { type: 'lead', label: 'lead final', schema: FINAL },
+      { type: 'megalord', label: 'megalord final', schema: FINAL },
     )
   }
   let shelved = null
@@ -195,7 +195,7 @@ function mergePlans(plans) {
   return { waves: plans.flatMap(p => p.waves) }
 }
 
-// Arena for one goal: three planners plan with different lenses, lead picks and says why, one idea is grafted in.
+// Arena for one goal: three micromanagers plan with different lenses, megalord picks and says why, one idea is grafted in.
 async function arenaFor(g, vision) {
   const LENS = [
     'Fewest tasks and fewest files: the smallest plan that meets every check.',
@@ -205,7 +205,7 @@ async function arenaFor(g, vision) {
   const cands = (await parallel(LENS.map(lens => async () => {
     let hint = ''
     for (let round = 0; round < 2; round++) {
-      const p = await call(`Goal note: ${A.goal}. Vision: ${vision ?? ''}. Your goal ${g.id}: ${g.goal}. Its checks: ${JSON.stringify(g.checks)}. Prefix every task id with "${g.id}-". Your lens: ${lens} ${hint}`, { type: 'planner', label: 'planner arena', schema: PLAN })
+      const p = await call(`Goal note: ${A.goal}. Vision: ${vision ?? ''}. Your goal ${g.id}: ${g.goal}. Its checks: ${JSON.stringify(g.checks)}. Prefix every task id with "${g.id}-". Your lens: ${lens} ${hint}`, { type: 'micromanager', label: 'micromanager arena', schema: PLAN })
       const bad = lintPlan(p)
       if (!bad.length) return { lens, plan: p }
       hint = `Your last plan was rejected: ${bad.join('; ')}. Fix exactly these.`
@@ -222,7 +222,7 @@ async function arenaFor(g, vision) {
   if (cands.length > 1) {
     const v = await call(
       `Goal ${g.id}: ${g.goal}. Pick the plan most likely to meet every check, cheapest first. Use each plan's score (tasks, waves, files, parallelWidth) as the rubric: fewer tasks and waves cost less, more parallelWidth is faster, every task needs a gate that really tests its files. pick is the index (from 0) in this list, why is one sentence: ${JSON.stringify(cands)}`,
-      { type: 'lead', label: 'lead arena', schema: PICK },
+      { type: 'megalord', label: 'megalord arena', schema: PICK },
     )
     pick = v.pick >= 0 && v.pick < cands.length ? v.pick : 0
     why = v.why
@@ -233,7 +233,7 @@ async function arenaFor(g, vision) {
   if (cands.length > 1 && !A.dry) {
     const grafted = await call(
       `Goal note: ${A.goal}. Base plan: ${JSON.stringify(plan)}. Losing plans: ${JSON.stringify(cands.filter((_, i) => i !== pick).map(c => c.plan))}. Fold in at most one idea from the losers that makes the base safer, such as a stricter gate. Change nothing else. If nothing is worth it, return the base unchanged.`,
-      { type: 'planner', label: 'planner graft', schema: PLAN },
+      { type: 'micromanager', label: 'micromanager graft', schema: PLAN },
     )
     if (!lintPlan(grafted).length) { arena.grafted = JSON.stringify(grafted) !== JSON.stringify(plan); plan = grafted }
   }
@@ -262,11 +262,11 @@ async function runWaves(plan) {
   return { results }
 }
 
-// After a valid fault: the planner plans only the failed tasks again, smaller, with the fault attached.
+// After a valid fault: the micromanager plans only the failed tasks again, smaller, with the fault attached.
 async function replan(failed, valid) {
   const next = await call(
     `Goal note: ${A.goal}. Plan again only these failed tasks: ${JSON.stringify(failed.map(f => f.id))}. Valid faults against your last plan: ${JSON.stringify(valid)}. Make the tasks smaller. Fix exactly the faults.`,
-    { type: 'planner', label: 'planner replan', schema: PLAN },
+    { type: 'micromanager', label: 'micromanager replan', schema: PLAN },
   )
 
   return lintPlan(next).length ? null : next

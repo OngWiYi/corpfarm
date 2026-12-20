@@ -1,5 +1,5 @@
 {
   "name": "corpfarm",
-  "description": "Define a goal, build it with a lead, planners, workers and gates. A panel shows context left and every worker.",
+  "description": "Dream a goal, megafarm builds it: a megalord rules, micromanagers scheme, workers sweat, gates judge. A panel shows context left and every worker.",
   "types": "./types/index.d.ts"
 }

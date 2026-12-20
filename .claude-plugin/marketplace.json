@@ -5,7 +5,7 @@
     {
       "name": "corpfarm",
       "source": "./plugins/corpfarm",
-      "description": "Goal notes in plain markdown, a lead splits and judges, planners plan, workers build, gates check. No external services.",
+      "description": "Dream it, megafarm builds it. Plain markdown goals; a megalord rules, micromanagers scheme, workers sweat, gates judge. No external services.",
       "author": { "name": "PotatoCabbage" }
     }
   ]
