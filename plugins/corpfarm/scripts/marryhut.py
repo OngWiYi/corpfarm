@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
 """Knowledge base tools for .marryhut/ (plain markdown; Obsidian-friendly when Obsidian is there).
-  marryhut.py index [dir]        rebuild .marryhut/INDEX.md (the map), print gaps, exit 1 if any
+  marryhut.py index        rebuild .marryhut/INDEX.md (the map), print gaps, exit 1 if any
   marryhut.py find <words...>   top 5 notes by title, description, tags, path (cheap: read these, not the folder)
-Folder: vault/ if it exists (committed), else .marryhut/ (local only: index adds it to .git/info/exclude).
+The hut (.marryhut/) is Marry's own, local only: index adds it to .git/info/exclude and writes the map there. Notes live in vault/ if it exists (committed), else in the hut.
 Frontmatter per note: title, description (one line), type, tags (comma list). Notes stay under 2.8 KB.
 Obsidian mode (links as [[name]]) when .marryhut/.obsidian exists or the `obsidian` CLI is on PATH; else relative markdown links."""
 import re, shutil, subprocess, sys
 from pathlib import Path
 
-# Folder: an existing vault/ (a committed knowledge base) wins, else .marryhut/ (local only).
-ROOT = Path("vault") if Path("vault").is_dir() else Path(".marryhut")
+# The hut is Marry's own folder: local only, never committed. It holds the map (INDEX.md) and her log.md.
+HUT = Path(".marryhut")
+# The notes she keeps: an existing vault/ (a committed knowledge base) wins, else the hut itself.
+ROOT = Path("vault") if Path("vault").is_dir() else HUT
 SKIP = {"goals", "strikes"}  # work files, not knowledge
 MAX = 2800
-EXEMPT = {"INDEX", "status"}  # the map and the append-only history
+EXEMPT = {"INDEX", "status", "log"}  # the map, the history and her filing log
 
 
 def meta(p):
@@ -26,7 +28,7 @@ def meta(p):
 
 
 def notes():
-    return sorted(p for p in ROOT.rglob("*.md") if p.stem != "INDEX" and not SKIP & set(p.relative_to(ROOT).parts[:-1]))
+    return sorted(p for p in ROOT.rglob("*.md") if p.stem not in ("INDEX", "log") and not SKIP & set(p.relative_to(ROOT).parts[:-1]))
 
 
 def desc(d, t):
@@ -46,7 +48,7 @@ def obsidian():
 
 
 def link(p, title):
-    return f"[[{p.stem}]]" if obsidian() else f"[{title}]({p.relative_to(ROOT).as_posix()})"
+    return f"[[{p.stem}]]" if obsidian() else f"[{title}]({p.relative_to(HUT.parent).as_posix()})"
 
 
 def keep_local():
@@ -55,7 +57,7 @@ def keep_local():
         ex = Path(subprocess.run(["git", "rev-parse", "--git-path", "info/exclude"], capture_output=True, text=True, check=True).stdout.strip())
         ex.parent.mkdir(parents=True, exist_ok=True)
         have = ex.read_text(encoding="utf-8") if ex.exists() else ""
-        add = [e for e in (ROOT.name + "/", ".corpfarm/") if e not in have.splitlines()]
+        add = [e for e in (HUT.name + "/", ".corpfarm/") if e not in have.splitlines()]
         if add:
             ex.write_text(have + ("" if have.endswith("\n") or not have else "\n") + "\n".join(add) + "\n", encoding="utf-8")
     except Exception:
@@ -63,8 +65,7 @@ def keep_local():
 
 
 def index():
-    if ROOT.name == ".marryhut":
-        keep_local()
+    keep_local()
     gaps, groups = [], {}
     stems = {p.stem for p in notes()}
     for p in notes():
@@ -72,7 +73,7 @@ def index():
         rel = p.relative_to(ROOT)
         if p.stat().st_size > MAX and p.stem not in EXEMPT:
             gaps.append(f"too big ({p.stat().st_size} B): {rel}")
-        if ROOT.name == ".marryhut" and p.stem not in EXEMPT and not d.get("description"):
+        if ROOT == HUT and p.stem not in EXEMPT and not d.get("description"):
             gaps.append(f"no description: {rel}")
         for w in re.findall(r"\[\[([^\]|#]+)", t):
             if w.strip() not in stems:
@@ -86,7 +87,8 @@ def index():
     out = ["---", "title: Map", "description: Every note, one line each. Use `marryhut.py find` first.", "type: map", "---", "# Map"]
     for g in sorted(groups):
         out += ["", f"## {'root' if g == '.' else g}", *groups[g]]
-    (ROOT / "INDEX.md").write_text("\n".join(out) + "\n", encoding="utf-8")
+    HUT.mkdir(exist_ok=True)
+    (HUT / "INDEX.md").write_text("\n".join(out) + "\n", encoding="utf-8")
     print("\n".join(gaps) if gaps else "NONE")
     return 1 if gaps else 0
 
@@ -108,8 +110,6 @@ def find(words):
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "index"
     if cmd == "index":
-        if len(sys.argv) > 2:
-            ROOT = Path(sys.argv[2])
         ROOT.mkdir(exist_ok=True)
         sys.exit(index())
     if cmd == "find":
