@@ -2,13 +2,15 @@
 """Knowledge base tools for .marryhut/ (plain markdown; Obsidian-friendly when Obsidian is there).
   marryhut.py index [dir]        rebuild .marryhut/INDEX.md (the map), print gaps, exit 1 if any
   marryhut.py find <words...>   top 5 notes by title, description, tags, path (cheap: read these, not the folder)
-Local only: index adds the folder to .git/info/exclude, so it is never committed.
+Folder: vault/ if it exists (committed), else .marryhut/ (local only: index adds it to .git/info/exclude).
 Frontmatter per note: title, description (one line), type, tags (comma list). Notes stay under 2.8 KB.
 Obsidian mode (links as [[name]]) when .marryhut/.obsidian exists or the `obsidian` CLI is on PATH; else relative markdown links."""
 import re, shutil, subprocess, sys
 from pathlib import Path
 
-ROOT = Path(".marryhut")
+# Folder: an existing vault/ (a committed knowledge base) wins, else .marryhut/ (local only).
+ROOT = Path("vault") if Path("vault").is_dir() else Path(".marryhut")
+SKIP = {"goals", "strikes"}  # work files, not knowledge
 MAX = 2800
 EXEMPT = {"INDEX", "status"}  # the map and the append-only history
 
@@ -24,7 +26,19 @@ def meta(p):
 
 
 def notes():
-    return sorted(p for p in ROOT.rglob("*.md") if p.stem != "INDEX")
+    return sorted(p for p in ROOT.rglob("*.md") if p.stem != "INDEX" and not SKIP & set(p.relative_to(ROOT).parts[:-1]))
+
+
+def desc(d, t):
+    # The note's own description, else its first body line (older notes have none).
+    if d.get("description"):
+        return d["description"]
+    body = re.sub(r"^---\n.*?\n---\n?", "", t, count=1, flags=re.S)
+    for ln in body.splitlines():
+        ln = ln.strip().lstrip("#").strip()
+        if ln:
+            return ln[:90]
+    return ""
 
 
 def obsidian():
@@ -49,7 +63,8 @@ def keep_local():
 
 
 def index():
-    keep_local()
+    if ROOT.name == ".marryhut":
+        keep_local()
     gaps, groups = [], {}
     stems = {p.stem for p in notes()}
     for p in notes():
@@ -57,7 +72,7 @@ def index():
         rel = p.relative_to(ROOT)
         if p.stat().st_size > MAX and p.stem not in EXEMPT:
             gaps.append(f"too big ({p.stat().st_size} B): {rel}")
-        if p.stem not in EXEMPT and not d.get("description"):
+        if ROOT.name == ".marryhut" and p.stem not in EXEMPT and not d.get("description"):
             gaps.append(f"no description: {rel}")
         for w in re.findall(r"\[\[([^\]|#]+)", t):
             if w.strip() not in stems:
@@ -66,7 +81,7 @@ def index():
             if not (p.parent / w).exists():
                 gaps.append(f"dead link in {rel}: {w}")
         title = d.get("title") or p.stem
-        line = f"- {link(p, title)} — {d.get('description', '')}" + (f" `{d['type']}`" if d.get("type") else "")
+        line = f"- {link(p, title)} — {desc(d, t)}" + (f" `{d['type']}`" if d.get("type") else "")
         groups.setdefault(rel.parent.as_posix(), []).append(line)
     out = ["---", "title: Map", "description: Every note, one line each. Use `marryhut.py find` first.", "type: map", "---", "# Map"]
     for g in sorted(groups):
@@ -80,13 +95,13 @@ def find(words):
     ws = [w.lower() for w in words]
     scored = []
     for p in notes():
-        d, _ = meta(p)
-        hay = {"title": d.get("title", p.stem), "description": d.get("description", ""), "tags": d.get("tags", ""), "path": p.as_posix()}
+        d, t = meta(p)
+        hay = {"title": d.get("title", p.stem), "description": desc(d, t), "tags": d.get("tags", ""), "path": p.as_posix()}
         s = sum(w in hay["title"].lower() for w in ws) * 3 + sum(w in hay["tags"].lower() for w in ws) * 2 + sum(w in hay["description"].lower() for w in ws) * 2 + sum(w in hay["path"].lower() for w in ws)
         if s:
-            scored.append((s, p, d.get("description", "")))
-    for s, p, desc in sorted(scored, key=lambda x: (-x[0], str(x[1])))[:5]:
-        print(f"{p}  {desc[:90]}")
+            scored.append((s, p, desc(d, t)))
+    for s, p, dsc in sorted(scored, key=lambda x: (-x[0], str(x[1])))[:5]:
+        print(f"{p}  {dsc[:90]}")
     return 0 if scored else 1
 
 
