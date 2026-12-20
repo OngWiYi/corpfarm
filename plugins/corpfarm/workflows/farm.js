@@ -3,7 +3,7 @@ export const meta = {
   description: 'Goal note to result, plan, built work, gates and a final verdict',
   phases: [{ title: 'Level 1' }, { title: 'Level 2' }, { title: 'Level 3' }, { title: 'Final' }],
 }
-// args: { goal: 'goals/x.md', dry?: true, maxAgents?: 25, ns?: 'corpfarm:', forceBig?: true (test), arena?: true (3 planners plan, lead picks one), flat?: true (one dev + one gate, no hierarchy), breakGate?: true (test: the first plan gets an impossible gate), plan?, done? (resume after big sessions) }, or a string 'path [dry]'
+// args: { goal: 'goals/x.md', dry?: true, maxAgents?: 25, ns?: 'corpfarm:', forceBig?: true (test), arena?: true (3 planners plan, lead picks one), flat?: true (one dev + one gate, no hierarchy), noMarry?: true (skip the librarian), breakGate?: true (test: the first plan gets an impossible gate), plan?, done? (resume after big sessions) }, or a string 'path [dry]'
 const A = typeof args === 'string' ? { goal: args.trim().split(/\s+/)[0], dry: /\bdry\b/.test(args) } : args
 const NS = A.ns ?? 'corpfarm:'
 const MAX = A.maxAgents ?? 25
@@ -175,7 +175,15 @@ async function main() {
       { type: 'lead', label: 'lead final', schema: FINAL },
     )
   }
-  return { pass: final.pass, failing: final.failing, strikes, arena, results, agents: used }
+  let shelved = null
+  if (final.pass && !A.dry && !A.noMarry && !isCapped) {
+    // Marry the librarian files what this run learned into kb/ and rebuilds the map. Nothing new: NONE.
+    shelved = await call(
+      `Goal note: ${A.goal}. It passed. File anything new this run taught (a decision, a fact, a rule), set the goal note's status to built, add one line to kb/status.md, rebuild the map.`,
+      { type: 'marry', schema: obj({ changed: { type: 'string' } }) },
+    ).catch(() => null)
+  }
+  return { pass: final.pass, failing: final.failing, strikes, arena, results, shelved, agents: used }
 }
 
 // Plans for several goals run side by side where their files do not touch, else one after the other.

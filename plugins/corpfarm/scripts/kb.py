@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""Knowledge base tools for kb/ (plain markdown; Obsidian-friendly when Obsidian is there).
+  kb.py index [kb]        rebuild kb/INDEX.md (the map), print gaps, exit 1 if any
+  kb.py find <words...>   top 5 notes by title, description, tags, path (cheap: read these, not the folder)
+Frontmatter per note: title, description (one line), type, tags (comma list). Notes stay under 2.8 KB.
+Obsidian mode (links as [[name]]) when kb/.obsidian exists or the `obsidian` CLI is on PATH; else relative markdown links."""
+import re, shutil, sys
+from pathlib import Path
+
+ROOT = Path("kb")
+MAX = 2800
+EXEMPT = {"INDEX", "status"}  # the map and the append-only history
+
+
+def meta(p):
+    t = p.read_text(encoding="utf-8")
+    m = re.match(r"---\n(.*?)\n---", t, re.S)
+    d = {}
+    for ln in (m.group(1).splitlines() if m else []):
+        k, _, v = ln.partition(":")
+        d[k.strip()] = v.strip().strip('"')
+    return d, t
+
+
+def notes():
+    return sorted(p for p in ROOT.rglob("*.md") if p.stem != "INDEX")
+
+
+def obsidian():
+    return (ROOT / ".obsidian").exists() or shutil.which("obsidian") is not None
+
+
+def link(p, title):
+    return f"[[{p.stem}]]" if obsidian() else f"[{title}]({p.relative_to(ROOT).as_posix()})"
+
+
+def index():
+    gaps, groups = [], {}
+    stems = {p.stem for p in notes()}
+    for p in notes():
+        d, t = meta(p)
+        rel = p.relative_to(ROOT)
+        if p.stat().st_size > MAX and p.stem not in EXEMPT:
+            gaps.append(f"too big ({p.stat().st_size} B): {rel}")
+        if p.stem not in EXEMPT and not d.get("description"):
+            gaps.append(f"no description: {rel}")
+        for w in re.findall(r"\[\[([^\]|#]+)", t):
+            if w.strip() not in stems:
+                gaps.append(f"dead link in {rel}: [[{w}]]")
+        for w in re.findall(r"\]\(([^)#\s]+\.md)\)", t):
+            if not (p.parent / w).exists():
+                gaps.append(f"dead link in {rel}: {w}")
+        title = d.get("title") or p.stem
+        line = f"- {link(p, title)} — {d.get('description', '')}" + (f" `{d['type']}`" if d.get("type") else "")
+        groups.setdefault(rel.parent.as_posix(), []).append(line)
+    out = ["---", "title: Map", "description: Every note, one line each. Use `kb.py find` first.", "type: map", "---", "# Map"]
+    for g in sorted(groups):
+        out += ["", f"## {'root' if g == '.' else g}", *groups[g]]
+    (ROOT / "INDEX.md").write_text("\n".join(out) + "\n", encoding="utf-8")
+    print("\n".join(gaps) if gaps else "NONE")
+    return 1 if gaps else 0
+
+
+def find(words):
+    ws = [w.lower() for w in words]
+    scored = []
+    for p in notes():
+        d, _ = meta(p)
+        hay = {"title": d.get("title", p.stem), "description": d.get("description", ""), "tags": d.get("tags", ""), "path": p.as_posix()}
+        s = sum(w in hay["title"].lower() for w in ws) * 3 + sum(w in hay["tags"].lower() for w in ws) * 2 + sum(w in hay["description"].lower() for w in ws) * 2 + sum(w in hay["path"].lower() for w in ws)
+        if s:
+            scored.append((s, p, d.get("description", "")))
+    for s, p, desc in sorted(scored, key=lambda x: (-x[0], str(x[1])))[:5]:
+        print(f"{p}  {desc[:90]}")
+    return 0 if scored else 1
+
+
+if __name__ == "__main__":
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "index"
+    if cmd == "index":
+        if len(sys.argv) > 2:
+            ROOT = Path(sys.argv[2])
+        ROOT.mkdir(exist_ok=True)
+        sys.exit(index())
+    if cmd == "find":
+        sys.exit(find(sys.argv[2:]))
+    print(__doc__)
+    sys.exit(2)
