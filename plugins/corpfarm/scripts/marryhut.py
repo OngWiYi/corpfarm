@@ -2,9 +2,10 @@
 """Knowledge base tools for .marryhut/ (plain markdown; Obsidian-friendly when Obsidian is there).
   marryhut.py index [dir]        rebuild .marryhut/INDEX.md (the map), print gaps, exit 1 if any
   marryhut.py find <words...>   top 5 notes by title, description, tags, path (cheap: read these, not the folder)
+Local only: index adds the folder to .git/info/exclude, so it is never committed.
 Frontmatter per note: title, description (one line), type, tags (comma list). Notes stay under 2.8 KB.
 Obsidian mode (links as [[name]]) when .marryhut/.obsidian exists or the `obsidian` CLI is on PATH; else relative markdown links."""
-import re, shutil, sys
+import re, shutil, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(".marryhut")
@@ -34,7 +35,21 @@ def link(p, title):
     return f"[[{p.stem}]]" if obsidian() else f"[{title}]({p.relative_to(ROOT).as_posix()})"
 
 
+def keep_local():
+    # Local only: list the folder in .git/info/exclude (never committed, no tracked .gitignore touched).
+    try:
+        ex = Path(subprocess.run(["git", "rev-parse", "--git-path", "info/exclude"], capture_output=True, text=True, check=True).stdout.strip())
+        ex.parent.mkdir(parents=True, exist_ok=True)
+        have = ex.read_text(encoding="utf-8") if ex.exists() else ""
+        add = [e for e in (ROOT.name + "/", ".corpfarm/") if e not in have.splitlines()]
+        if add:
+            ex.write_text(have + ("" if have.endswith("\n") or not have else "\n") + "\n".join(add) + "\n", encoding="utf-8")
+    except Exception:
+        pass  # not a git repo: nothing to exclude
+
+
 def index():
+    keep_local()
     gaps, groups = [], {}
     stems = {p.stem for p in notes()}
     for p in notes():
