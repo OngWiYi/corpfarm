@@ -9,10 +9,22 @@ const workers = atom({ plugin: 'corpfarm', key: 'workers' } as const, [])
 const runs = atom({ plugin: 'corpfarm', key: 'runs' } as const, [])
 const tick = atom({ plugin: 'corpfarm', key: 'tick' } as const, 0)
 
+// Role -> level and face. Unknown agents work the floor (level 3).
+const ROLE: Record<string, { lv: number; face: string }> = {
+  'toxic-queen': { lv: 0, face: '👸' }, megalord: { lv: 1, face: '🕴️' }, marry: { lv: 1, face: '📚' },
+  micromanager: { lv: 2, face: '📋' }, backstabber: { lv: 2, face: '🗡️' },
+  dev: { lv: 3, face: '🧑‍💻' }, qa: { lv: 3, face: '🧪' }, ui: { lv: 3, face: '🎀' }, security: { lv: 3, face: '🛡️' }, gate: { lv: 3, face: '🚪' },
+}
+const info = (r: string) => ROLE[r] ?? { lv: 3, face: '🐣' }
+const TITLE = ['👸 Intake · the brief', '🕴️ C-suite · the result', '📋 Middle management · the control', '🧑‍💻 The floor · the work']
+const WORK = ['📝', '📊', '📈'] // a running worker climbs one step per tick: draft, chart, growth
 type Status = Worker['state'] | 'idle'
 const COLOR: Record<Status, string> = { run: 'yellow', done: 'green', fail: 'red', stop: 'gray', idle: 'gray' }
-const MARK: Record<Status, string> = { run: '…', done: '✓', fail: '✗', stop: '–', idle: ' ' }
-// Every role keeps a fixed row. Only its status changes.
+const icon = (s: Status, t: number) => (s === 'run' ? WORK[t % 3] : s === 'done' ? '✅' : s === 'fail' ? '💥' : s === 'stop' ? '💤' : '😴')
+const desk = (s: Status, t: number) => (s === 'run' ? WORK[t % 3] : s === 'done' ? '💰' : s === 'fail' ? '📉' : '⬜')
+const SAY_IDLE = ['circling back… 🔄', 'waiting for a goal ☕', 'this meeting could be an email 📧']
+const SAY_RUN = ['synergising… 📈', 'aligning stakeholders 🤝', 'moving the needle 🎯']
+// Every role keeps a fixed desk. Only its status changes.
 const ROSTER = ['toxic-queen', 'megalord', 'marry', 'micromanager', 'backstabber', 'dev', 'qa', 'ui', 'security', 'gate']
 
 // One row's status from all the workers that held that role: running wins, else the latest.
@@ -25,7 +37,9 @@ function seat(role: string, list: Worker[]): { state: Status; n: number; w?: Wor
   return { state: w.state, n: up.length || ws.length, w }
 }
 
-const bar = (used: number) => '█'.repeat(Math.round(used / 10)) + '░'.repeat(10 - Math.round(used / 10))
+// 💰 = context budget still free, · = spent.
+const budget = (used: number) => '💰'.repeat(10 - Math.round(used / 10)) + '·'.repeat(Math.round(used / 10))
+const mood = (left: number) => (left >= 40 ? '😊' : left >= 15 ? '😅' : left >= 5 ? '😰' : '😵')
 const hue = (used: number) => (used < 60 ? 'green' : used < 85 ? 'yellow' : 'red')
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s)
 const secs = (w: Worker, now: number) => `${Math.max(0, Math.round(((w.end ?? now) - w.at) / 1000))}s`
@@ -35,7 +49,7 @@ let isPolling = false
 // Opens the panel beside the transcript and says what happened. A refused open must never break a hook.
 async function openPane($: EngineInterface): Promise<string> {
   try {
-    const r = await $.ui.open({ id: PANE, title: 'Farm', columns: 46 })
+    const r = await $.ui.open({ id: PANE, title: 'Corpfarm', columns: 46 })
 
     return r.isPlaced ? 'shown' : 'opened but no surface draws it here (the window may be too narrow to dock it)'
   } catch (err) {
@@ -113,32 +127,65 @@ async function render($: EngineInterface, e: any) {
   const c = await read($, ctx)
   const list = await read($, workers)
   const now = await $.clock.now()
+  const t = await read($, tick)
   const seats = ROSTER.map(r => ({ r, ...seat(r, list) }))
   const running = seats.filter(x => x.state === 'run').length
+  const done = seats.filter(x => x.state === 'done').length
+  const say = running ? SAY_RUN[t % 3] : done && !seats.some(x => x.state === 'fail') ? 'quarter closed! 🎉' : SAY_IDLE[Math.floor(t / 4) % 3]
 
   return (
-    <Box flexDirection="column" borderStyle="round" borderColor={running ? 'yellow' : 'gray'} paddingX={2} paddingY={1}>
-      <Text bold>FARM</Text>
+    <Box flexDirection="column" borderStyle="round" borderColor={running ? 'yellow' : 'cyan'} paddingX={2} paddingY={1}>
+      <Text bold color="cyan">
+        💼   C O R P F A R M   💼
+      </Text>
       <Text> </Text>
       {c ? (
         <Text color={hue(c.percent)}>
-          {bar(c.percent)}  <Text bold>{100 - c.percent}%</Text> context left ({Math.round(c.tokens / 1000)}k of {Math.round(c.window / 1000)}k)
+          🧑‍💼  {mood(100 - c.percent)}   {budget(c.percent)}   <Text bold>{100 - c.percent}%</Text> budget left
         </Text>
       ) : (
-        <Text dimColor>reading context…</Text>
+        <Text dimColor>counting the budget…</Text>
+      )}
+      {c && (
+        <Text dimColor>
+          {'       '}
+          {Math.round(c.tokens / 1000)}k of {Math.round(c.window / 1000)}k tokens spent
+        </Text>
       )}
       <Text> </Text>
-      {seats.map(x => (
-        <Text key={x.r} color={COLOR[x.state]} dimColor={x.state === 'idle'}>
-          {MARK[x.state]} {x.r.padEnd(9)} {x.w ? secs(x.w, now).padStart(4) : '    '}  {x.n > 1 ? `x${x.n}  ` : ''}
-          <Text dimColor>{x.w ? clip(x.w.task, 26) : 'idle'}</Text>
-        </Text>
+      <Text bold>🏢  The office</Text>
+      <Text>
+        {'   '}
+        {seats.map(x => desk(x.state, t)).join(' ')}
+      </Text>
+      <Text>
+        {'   '}
+        <Text bold>{running}</Text> working   ·   <Text bold>{done}</Text> delivered   ·   {seats.length - running - done} idle
+      </Text>
+      <Text italic dimColor>
+        {'   '}
+        {say}
+      </Text>
+      {[0, 1, 2, 3].map(lv => (
+        <Box key={`l${lv}`} flexDirection="column">
+          <Text> </Text>
+          <Text bold>{TITLE[lv]}</Text>
+          {seats
+            .filter(x => info(x.r).lv === lv)
+            .map(x => (
+              <Text key={x.r} color={COLOR[x.state]} dimColor={x.state === 'idle'}>
+                {'   '}
+                {info(x.r).face}  {x.r.padEnd(12)} {icon(x.state, t)}  {x.w ? secs(x.w, now).padStart(4) : '    '}   {x.n > 1 ? `×${x.n}  ` : ''}
+                <Text dimColor>{x.w ? clip(x.w.task, 28) : 'idle'}</Text>
+              </Text>
+            ))}
+        </Box>
       ))}
       <Text> </Text>
       <Box>
-        <Button key="r" label="Refresh" onPress={() => pull($)} />
+        <Button key="r" label="🔄 Refresh" onPress={() => pull($)} />
         <Text>{'   '}</Text>
-        <Button key="c" label="Clear finished" onPress={() => update($, workers, l => l.filter(w => w.state === 'run'))} />
+        <Button key="c" label="🧹 Clear desks" onPress={() => update($, workers, l => l.filter(w => w.state === 'run'))} />
       </Box>
     </Box>
   )
