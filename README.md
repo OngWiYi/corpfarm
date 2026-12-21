@@ -1,3 +1,5 @@
+<img src="assets/logo.png" alt="corpfarm" width="128" align="right">
+
 # corpfarm
 
 Claude Code plugin: dream a goal, megafarm builds it. The corporate ladder does the work. Plain markdown goals, no external services.
