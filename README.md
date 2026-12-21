@@ -1,4 +1,4 @@
-<img src="assets/logo.png" alt="corpfarm" width="128" align="right">
+<img src="plugins/corpfarm/assets/icon.png" alt="corpfarm" width="128" align="right">
 
 # corpfarm
 

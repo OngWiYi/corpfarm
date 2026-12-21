@@ -1,12 +1,20 @@
 {
   "name": "corpfarm",
-  "owner": { "name": "PotatoCabbage" },
+  "owner": {
+    "name": "PotatoCabbage",
+    "url": "https://github.com/OngWiYi"
+  },
   "plugins": [
     {
       "name": "corpfarm",
       "source": "./plugins/corpfarm",
-      "description": "Dream it, megafarm builds it. Plain markdown goals; a megalord rules, micromanagers scheme, workers sweat, gates judge. No external services.",
-      "author": { "name": "PotatoCabbage" }
+      "description": "Define a goal, build it: a lead, planners, workers and gates run a plain-markdown agent farm with Marry the librarian and a live HUD. No external services.",
+      "author": {
+        "name": "PotatoCabbage",
+        "url": "https://github.com/OngWiYi"
+      },
+      "version": "0.1.0"
     }
-  ]
+  ],
+  "description": "Define a goal, build it: a lead, planners, workers and gates run a plain-markdown agent farm with Marry the librarian and a live HUD. No external services."
 }

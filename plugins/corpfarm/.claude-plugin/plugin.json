@@ -1,5 +1,22 @@
 {
   "name": "corpfarm",
-  "description": "Dream a goal, megafarm builds it: a megalord rules, micromanagers scheme, workers sweat, gates judge. A panel shows context left and every worker.",
+  "version": "0.1.0",
+  "description": "Define a goal, build it: a lead, planners, workers and gates run a plain-markdown agent farm with Marry the librarian and a live HUD. No external services.",
+  "author": {
+    "name": "PotatoCabbage",
+    "url": "https://github.com/OngWiYi"
+  },
+  "homepage": "https://github.com/OngWiYi/corpfarm",
+  "repository": "https://github.com/OngWiYi/corpfarm",
+  "license": "UNLICENSED",
+  "keywords": [
+    "agents",
+    "workflow",
+    "markdown",
+    "knowledge-base",
+    "hud",
+    "corporate"
+  ],
+  "icon": "./assets/icon.png",
   "types": "./types/index.d.ts"
 }
