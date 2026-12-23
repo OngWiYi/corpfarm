@@ -1,6 +1,6 @@
 {
   "name": "corpfarm",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Define a goal, build it: a lead, planners, workers and gates run a plain-markdown agent farm with Marry the librarian and a live HUD. No external services.",
   "author": {
     "name": "PotatoCabbage",
