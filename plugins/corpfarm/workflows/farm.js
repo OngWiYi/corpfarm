@@ -3,7 +3,7 @@ export const meta = {
   description: 'Goal note to result, plan, built work, gates and a final verdict',
   phases: [{ title: 'Level 1' }, { title: 'Level 2' }, { title: 'Level 3' }, { title: 'Final' }],
 }
-// args: { goal: 'goals/x.md', dry?: true, maxAgents?: 25, ns?: 'corpfarm:', arena?: true (3 micromanagers plan, megalord picks one), flat?: true (one dev + one gate, no hierarchy), noMarry?: true (skip the librarian), breakGate?: true (test: the first plan gets an impossible gate), plan?, done? (resume an earlier run) }, or a string 'path [dry]'
+// args: { goal: 'goals/x.md', dry?: true, maxAgents?: 25, ns?: 'corpfarm:', forceBig?: true (test), arena?: true (3 micromanagers plan, megalord picks one), flat?: true (one dev + one gate, no hierarchy), noMarry?: true (skip the librarian), breakGate?: true (test: the first plan gets an impossible gate), plan?, done? (resume after big sessions) }, or a string 'path [dry]'
 const A = typeof args === 'string' ? { goal: args.trim().split(/\s+/)[0], dry: /\bdry\b/.test(args) } : args
 const NS = A.ns ?? 'corpfarm:'
 const MAX = A.maxAgents ?? 25
@@ -128,6 +128,7 @@ async function main() {
       )
       return { dry: true, decision, plan, arena, faults: faults.faults.filter(f => JSON.stringify(plan).includes(f.quote)), agents: used }
     }
+    if (A.forceBig) plan.waves.forEach(w => w.forEach(t => { t.size = 'big' }))
     if (A.breakGate) plan.waves.forEach(w => w.forEach(t => { t.gate = 'test -f /nonexistent/never-created.txt' }))
   }
 
@@ -136,6 +137,7 @@ async function main() {
   for (let attempt = 0; attempt < 3; attempt++) {
     const run = await runWaves(cur)
     results = [...results.filter(x => !run.results.some(y => y.id === x.id)), ...run.results]
+    if (run.pending) return { stopped: 'big tasks pending', pending: run.pending, plan: cur, decision, done: results, agents: used }
     const failed = results.filter(x => x.state !== 'pass')
     if (!failed.length || isCapped) break
 
@@ -239,12 +241,17 @@ async function arenaFor(g, vision) {
   return { plan, arena }
 }
 
-// Runs a plan wave by wave. Stops at the first wave with a failed task. Every task, big or small, runs here so the HUD can trace it.
+// Runs a plan wave by wave. Stops at the first wave with a failed task; big tasks come back as pending.
 async function runWaves(plan) {
   const results = []
   for (const [w, all] of plan.waves.entries()) {
     const wave = all.filter(t => !(A.done ?? []).some(d => d.id === t.id && d.state === 'pass'))
     if (!wave.length) continue
+    const big = wave.filter(t => t.size === 'big')
+    if (big.length) {
+      log(`${big.length} big task(s) need their own session: ${big.map(t => t.id).join(', ')}`)
+      return { results, pending: big }
+    }
     const out = await parallel(wave.map(t => () => runTask(t)))
     results.push(...out.map((r, i) => r ?? { id: wave[i].id, role: wave[i].role, state: 'fail', note: 'agent died or cap hit' }))
     if (isCapped || results.some(r => r.state !== 'pass')) {

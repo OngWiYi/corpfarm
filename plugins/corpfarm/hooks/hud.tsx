@@ -44,7 +44,40 @@ const hue = (used: number) => (used < 60 ? 'green' : used < 85 ? 'yellow' : 'red
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s)
 const secs = (w: Worker, now: number) => `${Math.max(0, Math.round(((w.end ?? now) - w.at) / 1000))}s`
 
+// A child session knows it is one by the [farm:<task> <role>] marker in its prompt.
+const tag = atom({ plugin: 'corpfarm', key: 'tag' } as const, null)
 let isPolling = false
+
+// Child session: writes its own row and workers to the store every session shares.
+async function publish($: EngineInterface, isBusy?: boolean) {
+  const g = await read($, tag)
+  if (!g) return
+  if (isBusy !== undefined) await update($, tag, () => ({ ...g, isBusy }))
+  const now = await $.clock.now()
+  const id = `child:${await $.session.id()}`
+  const inner = (await read($, workers)).filter(w => !w.id.startsWith('child:'))
+  const state: Worker['state'] = (isBusy ?? g.isBusy) || inner.some(w => w.state === 'run') ? 'run' : 'done'
+  const me: Worker = { id, role: g.role, task: g.task, state, at: g.at, end: state === 'run' ? undefined : now, run: 'child' }
+  const rows = [me, ...inner.map(w => ({ ...w, id: `${id}:${w.id}`, run: 'child' }))]
+  await $.store.set(id, { root: await $.session.root(), seen: now, rows })
+}
+
+// Parent session: the rows its children published. A silent child is stopped after 1 minute, forgotten after 30.
+async function children($: EngineInterface): Promise<Worker[]> {
+  const root = await $.session.root()
+  const mine = `child:${await $.session.id()}`
+  const now = await $.clock.now()
+  const out: Worker[] = []
+  for (const key of await $.store.keys()) {
+    if (!key.startsWith('child:') || key === mine) continue
+    const v = (await $.store.get(key)) as { root: string; seen: number; rows: Worker[] } | undefined
+    if (!v) continue
+    if (now - v.seen > 30 * 60000) await $.store.delete(key)
+    else if (v.root === root) out.push(...v.rows.map(w => (w.state === 'run' && now - v.seen > 60000 ? { ...w, state: 'stop' as const, end: v.seen } : w)))
+  }
+
+  return out
+}
 
 // Opens the panel beside the transcript and says what happened. A refused open must never break a hook.
 async function openPane($: EngineInterface): Promise<string> {
@@ -80,7 +113,8 @@ async function pull($: EngineInterface) {
 // Reads each tracked workflow run's journal: 'started' lines make workers, 'result' lines finish them.
 async function poll($: EngineInterface) {
   const rs = await read($, runs)
-  if (rs.length === 0) return
+  const kids = await children($)
+  if (rs.length === 0 && kids.length === 0) return
   const { transcriptPath } = await $.session.info()
   const base = transcriptPath.replace(/\.jsonl$/, '')
   const now = await $.clock.now()
@@ -114,6 +148,8 @@ async function poll($: EngineInterface) {
       fresh.push({ id, role, task: rest.join(' '), state, at: prev?.at ?? now, end: state === 'run' ? undefined : (prev?.end ?? now), run })
     }
   }
+  if (kids.some(w => w.state === 'run') && !old.some(w => w.run === 'child')) await openPane($)
+  fresh.push(...kids)
   await update($, workers, cur => [...fresh, ...cur.filter(w => !w.run)])
   if (fresh.some(w => w.state === 'run')) {
     await update($, tick, t => t + 1)
@@ -201,6 +237,7 @@ export const register: Register = on => {
       isPolling = true
       try {
         await poll($)
+        await publish($)
       } finally {
         isPolling = false
       }
@@ -217,11 +254,18 @@ export const register: Register = on => {
   })
   on('turn.complete', async ($, e, next) => {
     void pull($)
+    if (!(e as { agentId?: string }).agentId) void publish($, false)
 
     return next(e)
   })
   on('prompt.submit', async ($, e, next) => {
     void pull($)
+    const m = /^\s*\[farm:([\w-]+) ([\w-]+)\]/.exec(String(e.text ?? ''))
+    if (m) {
+      const at = await $.clock.now()
+      await update($, tag, () => ({ task: m[1], role: m[2], at, isBusy: true }))
+    }
+    void publish($, m || (await read($, tag)) ? true : undefined)
 
     return next(e)
   })

@@ -9,8 +9,10 @@ export type Worker = {
 }
 export type Ctx = { percent: number; tokens: number; window: number }
 
+export type Tag = { task: string; role: string; at: number; isBusy: boolean } // set in a child session
+
 declare module 'claude-code' {
   interface PluginState {
-    corpfarm: { ctx: Ctx | null; workers: Worker[]; runs: string[]; tick: number }
+    corpfarm: { tag: Tag | null; ctx: Ctx | null; workers: Worker[]; runs: string[]; tick: number }
   }
 }
