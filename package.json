@@ -2,9 +2,12 @@
   "name": "corpfarm-marketplace",
   "version": "0.0.0",
   "private": true,
-  "description": "corpfarm marketplace: dreamfarm, manifestfarm and farmpulse",
+  "description": "corpfarm marketplace: one plugin, corpfarm",
+  "tokenLimits": { "everySession": 1298, "smallBuild": 7220, "changeRound": 7220 },
   "scripts": {
     "check:lean": "node scripts/check-lean.mjs",
-    "test": "node scripts/check-versions.js && node --test tests/farmpulse && node --test tests/feedback && node scripts/check-lean.mjs"
+    "check:tokens": "node scripts/check-tokens.mjs && node --test tests/farm/agents.test.mjs",
+    "test:mod": "node scripts/test-mod.mjs",
+    "test": "node scripts/check-versions.js && node --test tests/panel && node --test tests/farm && node scripts/check-lean.mjs && node scripts/test-mod.mjs"
   }
 }
