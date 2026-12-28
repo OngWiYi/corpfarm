@@ -3,8 +3,8 @@
 import type { FarmView, PixelName, Theme } from './ui-kit/index.mjs'
 import { checkerSvg, farmProgress, iconSvg, mascotSvg, meterSvg, seatText } from './ui-kit/index.mjs'
 
-export type Gauge = { key: string; label: string; left: number; note: string }
-export type RepoRow = { key: string; name: string; counts: string; href: string | null; onOpen: () => unknown }
+export type Gauge = { key: string; label: string; left: number | null; note: string }
+export type RepoRow = { key: string; name: string; files: string[]; href: string | null; onOpen: () => unknown }
 export type PaneData = {
   title: string
   counters: string
@@ -17,6 +17,9 @@ export type PaneData = {
   onTheme: () => unknown
   onSay: (text: string) => unknown
 }
+
+/** Files listed per repo before "and n more". */
+const MAX_FILES = 6
 
 const WORDS: Record<string, string> = { building: 'BUILDING', ready: 'READY', failed: 'FAILED' }
 
@@ -48,6 +51,15 @@ export function cabbagePane(E: any, t: Theme, p: PaneData) {
       <Svg source={meterSvg(left, { ink: d.ink, on, off: d.tint })} alt={`${left}%`} width={126} height={15} />
     ) : (
       <Text color={on}>{t.bar(left)}</Text>
+    )
+  // A level for a gauge: plain boxes, so it never depends on a picture loading.
+  const level = (left: number) =>
+    isArt ? (
+      <Box width="100%" height={0.5} backgroundColor={d.tint}>
+        <Box width={`${Math.round(left)}%`} height={0.5} backgroundColor={left > 20 ? d.pink : d.danger} />
+      </Box>
+    ) : (
+      meter(left)
     )
   // One card: ink outline, a tinted header strip, then the body. Cards never nest.
   const card = (key: string, name: PixelName, title: string, side: unknown, body: unknown) => (
@@ -134,30 +146,29 @@ export function cabbagePane(E: any, t: Theme, p: PaneData) {
       <Box flexDirection="column" gap={1} paddingX={1} paddingY={isArt ? 1 : 0}>
         {farm}
         {crew}
-        {card('session-card', 'heart', 'This session', null, [
+        {card('session-card', 'heart', 'This chat', null, [
           ...p.gauges.map(g => (
             <Box key={g.key} flexDirection="column">
-              <Box gap={1} alignItems="center">
-                <Box width={9} flexShrink={0}><Text color={d.ink}>{g.label}</Text></Box>
-                {meter(g.left)}
-                <Text color={g.left > 20 ? d.cyan : d.danger} mono tabular>{`${g.left}% left`}</Text>
+              <Box gap={1} justifyContent="space-between">
+                <Text color={d.ink} weight="bold">{g.label}</Text>
+                {g.left !== null && <Text color={g.left > 20 ? d.cyan : d.danger} mono tabular>{`${g.left}% left`}</Text>}
               </Box>
-              {(g.note !== '' || g.left <= 20) && (
-                <Box paddingLeft={10}>
-                  <Text color={d.inkMuted} size="footnote">{[g.left > 20 ? '' : 'running low', g.note].filter(Boolean).join(', ')}</Text>
-                </Box>
-              )}
+              {g.left !== null && level(g.left)}
+              <Text color={d.inkMuted} size="footnote">{[g.left === null || g.left > 20 ? '' : 'running low', g.note].filter(Boolean).join(' · ')}</Text>
             </Box>
           )),
           <Text key="counters" color={d.inkMuted}>{p.counters}</Text>,
         ])}
-        {p.repos !== null && card('repos-card', 'bread', 'Fresh changes', null, [
+        {p.repos !== null && card('repos-card', 'bread', 'Files Claude changed', null, [
           p.repos.length === 0 && <Text key="none" color={d.inkMuted}>{t.words.nothingChanged}</Text>,
           ...p.repos.map(r => (
-            <Box key={r.key} gap={1} flexWrap="wrap" alignItems="center">
-              <Button key={`${r.key}-open`} onPress={r.onOpen}>{r.name}</Button>
-              <Text color={d.ink}>{r.counts}</Text>
-              {r.href !== null && <Link href={r.href}>Pipeline</Link>}
+            <Box key={r.key} flexDirection="column">
+              <Box gap={1} flexWrap="wrap" alignItems="center">
+                <Button key={`${r.key}-open`} onPress={r.onOpen}>{`Open ${r.name}`}</Button>
+                {r.href !== null && <Link href={r.href}>Pipeline</Link>}
+              </Box>
+              {r.files.slice(0, MAX_FILES).map(f => <Text key={f} color={d.ink} wrap="truncate-middle">{f}</Text>)}
+              {r.files.length > MAX_FILES && <Text color={d.inkMuted}>{`and ${r.files.length - MAX_FILES} more`}</Text>}
             </Box>
           )),
           p.repos.length > 0 && <Text key="round" color={d.inkMuted}>{p.roundText}</Text>,

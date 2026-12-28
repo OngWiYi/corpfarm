@@ -20,7 +20,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     seed(on, { run: RUN, workers: [], plan: null })
     const ui = await $.ui.mount({ ...PANE, surface })
     const text = await words(ui)
-    for (const w of ['Session pulse', 'Fix login', 'READY', 'All checks passed.', 'the login page', 'Context', '62%', '10%', 'running low', '$1.50']) expect(text).toContain(w)
+    for (const w of ['Session pulse', 'Fix login', 'READY', 'All checks passed.', 'the login page', 'Chat memory', '62%', '10%', 'running low', '$1.50']) expect(text).toContain(w)
     expect(await ui.find({ key: 'farm-accept' })).toBeDefined()
     await ui.unmount()
   })
@@ -29,7 +29,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     seed(on, { run: null, workers: [], plan: { title: 'Ship', steps: [] } })
     const ui = await $.ui.mount({ ...PANE, surface })
     const text = await words(ui)
-    expect(text).toContain('This session')
+    expect(text).toContain('This chat')
     for (const w of ['Ship', 'idle', 'READY']) expect(text.includes(w)).toBe(false)
     await ui.unmount()
   })
@@ -80,3 +80,23 @@ test('the row above the prompt follows the figures as they move', async ($: any,
   expect(await words(ui)).toContain('62% context left · $1.50 spent')
   await ui.unmount()
 })
+
+for (const surface of ['terminal', 'desktop'] as const) {
+  test(`${surface}: every bar says what it is, and changed files are named`, async ($: any, on: any) => {
+    const repo = { name: 'shop', root: '/w/shop', last: 'a.ts', created: ['new.ts'], modified: ['a.ts', 'b.ts', 'c.ts', 'd.ts', 'e.ts', 'f.ts'], deleted: [] }
+    seed(on, { run: null, workers: [], plan: null, session: [repo], round: [repo] })
+    const ui = await $.ui.mount({ ...PANE, surface })
+    const text = await words(ui)
+    for (const w of ['Chat memory', 'room left before this chat is full', '5-hour limit', 'how much Claude you can still use', 'Files Claude changed', 'new: new.ts', 'edited: a.ts', 'and 1 more']) expect(text).toContain(w)
+    await ui.unmount()
+  })
+
+  test(`${surface}: before the first reply the panel says why there are no numbers`, async ($: any, on: any) => {
+    on('clock.now', () => ({ value: 70000 }))
+    on('session.usage', () => ({ value: { context: { window: 200000 }, rateLimits: [] } }))
+    const ui = await $.ui.mount({ ...PANE, surface })
+    const text = await words(ui)
+    for (const w of ['Chat memory', 'shows after the first reply', 'None yet.']) expect(text).toContain(w)
+    await ui.unmount()
+  })
+}

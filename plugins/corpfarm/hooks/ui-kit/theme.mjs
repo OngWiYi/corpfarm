@@ -27,7 +27,7 @@ const cabbage = (c) => ({
   label: (s) => s,
   bar: meter('■', '□'),
   words: {
-    nothingChanged: 'Nothing baked yet.',
+    nothingChanged: 'None yet. Files show up here when Claude changes them.',
     left: 'left',
     allDone: 'All done!',
     stalled: 'having a nap',
