@@ -1,0 +1,18 @@
+{
+  "modern": {
+    "accent": "cyan", "muted": "gray", "ok": "green", "warn": "yellow", "bad": "red",
+    "icons": { "pending": "○", "running": "◐", "passed": "●", "failed": "✕", "gate": "◆", "idle": "·", "plan": "▸", "owner": "@" }
+  },
+  "playful": {
+    "accent": "magenta", "muted": "gray", "ok": "green", "warn": "yellow", "bad": "red",
+    "icons": { "pending": "⬜", "running": "📝", "passed": "✅", "failed": "💥", "gate": "🚪", "idle": "😴", "plan": "🗺️", "owner": "👤" }
+  },
+  "clean": {
+    "accent": "white", "muted": "gray", "ok": "green", "warn": "yellow", "bad": "red",
+    "icons": { "pending": "-", "running": "*", "passed": "+", "failed": "x", "gate": "#", "idle": ".", "plan": ">", "owner": "@" }
+  },
+  "neon": {
+    "accent": "#ff2bd6", "muted": "#7a7a9a", "ok": "#39ff14", "warn": "#fff01f", "bad": "#ff3131",
+    "icons": { "pending": "◇", "running": "◈", "passed": "◆", "failed": "✖", "gate": "⚡", "idle": "·", "plan": "»", "owner": "@" }
+  }
+}
