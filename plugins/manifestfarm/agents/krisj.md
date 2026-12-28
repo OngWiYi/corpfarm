@@ -1,5 +1,5 @@
 ---
-name: plan-lead
+name: krisj
 description: Level 1 for plans. Checks the plan note covers the outcome, ignores how.
 tools: Read, Bash
 model: sonnet

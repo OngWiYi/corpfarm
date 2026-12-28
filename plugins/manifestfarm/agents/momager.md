@@ -1,5 +1,5 @@
 ---
-name: plan-foreman
+name: momager
 description: "Level 2 for plans. Owns a step that failed its gate: replaces it with smaller steps or a corrected gate."
 tools: Read, Bash
 model: sonnet

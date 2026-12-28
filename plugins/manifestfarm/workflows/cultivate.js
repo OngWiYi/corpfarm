@@ -46,8 +46,8 @@ async function main() {
   if (A.dry) {
     // Dry run: no worker, no gate, no state. The lead and the auditor read the plan; their quotes are checked in code.
     const [lead, aud] = await parallel([
-      () => call(`Plan note ${A.plan}. Check the steps cover the outcome.`, { type: 'plan-lead', schema: NOTES }),
-      () => call(`Judge the plan ${A.plan}. Plan: ${JSON.stringify(plan.steps)}`, { type: 'plan-auditor', label: 'plan-auditor judges', schema: FAULTS }),
+      () => call(`Plan note ${A.plan}. Check the steps cover the outcome.`, { type: 'krisj', schema: NOTES }),
+      () => call(`Judge the plan ${A.plan}. Plan: ${JSON.stringify(plan.steps)}`, { type: 'tea-cup', label: 'tea-cup judges', schema: FAULTS }),
     ])
     const text = JSON.stringify(plan.steps)
     return { dry: true, plan: plan.steps, uncovered: (lead?.gaps ?? []).filter(g => g.trim() && g.trim() !== 'NONE'), faults: (aud?.faults ?? []).filter(f => text.includes(f.quote)), agents: used }
@@ -89,7 +89,7 @@ async function main() {
       }
       if (exit === 0) { ran.push({ n: s.n, title: s.title, owner: s.owner, gate: s.gate, exit, note }); continue }
 
-      // Still failing: one strike, then the foreman replaces this step with smaller ones or a corrected gate, up to the strike limit.
+      // Still failing: one strike, then the momager replaces this step with smaller ones or a corrected gate, up to the strike limit.
       const reason = `step ${s.n} ${s.title}: gate exited ${exit}: ${out}`
       const k = await sh(`strike ${s.n}`, `${py} strike ${q(A.plan)} ${q(reason.replace(/["`$\\]/g, ' ').slice(0, 200))}`)
       strikes = parseInt(String(k.out).trim().split(/\s+/).pop(), 10) || strikes + 1
@@ -97,7 +97,7 @@ async function main() {
       if (strikes >= MAX_STRIKES) { halted = s.n; stopped = 'three strikes'; log(`halted at step ${s.n}: three strikes`); break }
       const r = await call(
         `Plan ${A.plan}. Step ${s.n} (${s.owner}) "${s.title}" failed its gate twice. Gate: ${s.gate}. Output: ${String(out).slice(0, 1500)}. Replace it. The plan: ${JSON.stringify(steps.map(x => ({ n: x.n, title: x.title, owner: x.owner, gate: x.gate })))}`,
-        { type: 'plan-foreman', label: `replan ${s.n}`, schema: REPLACE },
+        { type: 'momager', label: `replan ${s.n}`, schema: REPLACE },
       )
       const sp = await sh(`splice ${s.n}`, `${py} splice ${q(A.plan)} ${s.n} ${hex(JSON.stringify(r.steps))}`)
       if (sp.exit !== 0) { halted = s.n; stopped = 'replan failed the lint'; log(`halted at step ${s.n}: replan rejected: ${sp.out}`); break }
