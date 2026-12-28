@@ -1,6 +1,6 @@
 {
   "name": "manifestfarm",
-  "version": "0.3.6",
+  "version": "0.3.7",
   "description": "Write a plan with an owner and a gate for every step, then carry it out in order with the farm's workers. Halts at the first failed gate. Files results with Marry in .marryhut/.",
   "author": {
     "name": "PotatoCabbage",

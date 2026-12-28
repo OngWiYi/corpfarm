@@ -3,7 +3,7 @@ export const meta = {
   description: 'Plan note to built steps: a worker per step, its gate, bounded replanning, halt at the first step that still fails',
   phases: [{ title: 'Check' }, { title: 'Steps' }, { title: 'File' }],
 }
-// args: { plan: 'plans/x.md', root: '<plugin root>', ns?: 'manifestfarm:', dry?: true, maxAgents?: 25, noMarry?: true, done?: [{n, state:'pass'|'fail'}] (resume after big steps), forceBig?: true (test) }, or a string 'path [dry]'
+// args: { plan: 'plans/x.md', root: '<plugin root>', ns?: 'manifestfarm:', dry?: true, maxAgents?: 25, noMarry?: true, done?: [{n, state:'pass'|'fail'}] (resume after big steps), forceBig?: true (test), accepted?: '<the consolidated goal the user accepted>' (required when the note has pending feedback) }, or a string 'path [dry]'
 const A = typeof args === 'string' ? { plan: args.trim().split(/\s+/)[0], dry: /\bdry\b/.test(args) } : args
 const NS = A.ns ?? 'manifestfarm:'
 const MAX = A.maxAgents ?? 25
@@ -43,10 +43,22 @@ async function main() {
   const plan = lastJson(first.out)
   if (A.forceBig) plan.steps.forEach(s => { s.size = 'big' })
 
+  // Feedback from a review: nothing is built until the user accepted the restated goal. A big-steps resume (done) is the same round, already accepted.
+  let round = plan.round ?? 1
+  let rework = ''
+  if (!A.dry && !A.done && plan.feedback?.length) {
+    if (!String(A.accepted ?? '').trim()) return { stopped: 'feedback not accepted', feedback: plan.feedback, done: false, agents: used }
+    round = JSON.parse((await sh('accept feedback', `${py} accept ${q(A.plan)}`)).out.trim().split('\n').pop()).round
+  }
+  if (A.accepted && round > 1) {
+    // A re-run: every agent below is new. Each gets the consolidated goal and edits the files the earlier round left.
+    rework = ` This is round ${round}: review feedback on an earlier build. Consolidated goal, accepted by the user: ${A.accepted} The earlier round's files are in the repo: edit them, do not rebuild them.`
+  }
+
   if (A.dry) {
     // Dry run: no worker, no gate, no state. The lead and the auditor read the plan; their quotes are checked in code.
     const [lead, aud] = await parallel([
-      () => call(`Plan note ${A.plan}. Check the steps cover the outcome.`, { type: 'krisj', schema: NOTES }),
+      () => call(`Plan note ${A.plan}. Check the steps cover the outcome.${rework}`, { type: 'krisj', schema: NOTES }),
       () => call(`Judge the plan ${A.plan}. Plan: ${JSON.stringify(plan.steps)}`, { type: 'tea-cup', label: 'tea-cup judges', schema: FAULTS }),
     ])
     const text = JSON.stringify(plan.steps)
@@ -78,7 +90,7 @@ async function main() {
         // A gate-owned step is only its gate: there is no work to hand out.
         const work = extra => s.owner === 'gate'
           ? { status: 'done', note: 'gate only' }
-          : call(`Step ${s.n} of plan ${A.plan}: ${s.title}. ${s.body} Do this step only. Gate: ${s.gate}. ${extra}`, { type: s.owner, label: `${s.owner} step ${s.n}`, schema: WORK })
+          : call(`Step ${s.n} of plan ${A.plan}: ${s.title}. ${s.body} Do this step only. Gate: ${s.gate}.${rework} ${extra}`, { type: s.owner, label: `${s.owner} step ${s.n}`, schema: WORK })
         const gate = () => sh(`gate ${s.n}`, `${py} gate ${q(A.plan)} ${s.n}`)
         let w = await work(''), g = await gate()
         if (g.exit !== 0 && s.owner !== 'gate') {
@@ -96,7 +108,7 @@ async function main() {
       ran.push({ n: s.n, title: s.title, owner: s.owner, gate: s.gate, exit, note, out, replanned: strikes < MAX_STRIKES })
       if (strikes >= MAX_STRIKES) { halted = s.n; stopped = 'three strikes'; log(`halted at step ${s.n}: three strikes`); break }
       const r = await call(
-        `Plan ${A.plan}. Step ${s.n} (${s.owner}) "${s.title}" failed its gate twice. Gate: ${s.gate}. Output: ${String(out).slice(0, 1500)}. Replace it. The plan: ${JSON.stringify(steps.map(x => ({ n: x.n, title: x.title, owner: x.owner, gate: x.gate })))}`,
+        `Plan ${A.plan}. Step ${s.n} (${s.owner}) "${s.title}" failed its gate twice. Gate: ${s.gate}. Output: ${String(out).slice(0, 1500)}. Replace it.${rework} The plan: ${JSON.stringify(steps.map(x => ({ n: x.n, title: x.title, owner: x.owner, gate: x.gate })))}`,
         { type: 'momager', label: `replan ${s.n}`, schema: REPLACE },
       )
       const sp = await sh(`splice ${s.n}`, `${py} splice ${q(A.plan)} ${s.n} ${hex(JSON.stringify(r.steps))}`)
@@ -120,12 +132,12 @@ async function main() {
   let shelved = null
   if (!A.noMarry && !isCapped) {
     shelved = await call(
-      `Plan ${A.plan} was cultivated. Run \`${py} report ${q(A.plan)}\` and file its output verbatim, with nothing added or changed, as the note plans/${plan.slug}.md in your notes folder (replace the note if it exists). Add one line to log.md. Then rebuild the map with marryhut.py index.`,
+      `Plan ${A.plan} was cultivated${round > 1 ? ` (round ${round}, from review feedback)` : ''}. ${round > 1 ? `The user's feedback overturned earlier results: update the existing notes in .marryhut/ that say otherwise so each states the new fact, never add a copy. Feedback: ${A.accepted}. ` : ''}Run \`${py} report ${q(A.plan)}\` and file its output verbatim, with nothing added or changed, as the note plans/${plan.slug}.md in your notes folder (replace the note if it exists). Add one line to log.md. Then rebuild the map with marryhut.py index.`,
       { type: 'marry', schema: obj({ changed: { type: 'string' } }) },
     ).catch(() => null)
   }
   const isDone = verdict.done === true && !stopped && !halted
-  return { done: isDone, halted, stopped, strikes, steps: ran, pending: steps.slice(ran.length).map(s => s.n), shelved, agents: used }
+  return { done: isDone, round, halted, stopped, strikes, steps: ran, pending: steps.slice(ran.length).map(s => s.n), shelved, agents: used }
 }
 
 return await main()

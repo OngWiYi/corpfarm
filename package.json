@@ -5,6 +5,6 @@
   "description": "corpfarm marketplace: dreamfarm, manifestfarm and farmpulse",
   "scripts": {
     "check:lean": "node scripts/check-lean.mjs",
-    "test": "node scripts/check-versions.js && node --test tests/farmpulse && node scripts/check-lean.mjs"
+    "test": "node scripts/check-versions.js && node --test tests/farmpulse && node --test tests/feedback && node scripts/check-lean.mjs"
   }
 }

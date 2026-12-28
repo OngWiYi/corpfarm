@@ -10,6 +10,8 @@
   plan.py eyes <plan>           print the note's `eyes:` lines (what a person must look at)
   plan.py report <plan>         print the note Marry files: each step's gate command and exit code
   plan.py finish <plan>         set the plan's status to built only if every gate exited 0; print the verdict as JSON
+  plan.py feedback <plan> <hex>   append one change-bearing review message (hex-encoded utf-8) to the note's `## Feedback` section; a built plan goes back to ready
+  plan.py accept <plan>         tag the pending feedback with its round number once the user accepted the restatement; print the round as JSON
 A plan note: front-matter title and status; steps as `### <n>. <title>` followed by `- owner: <role>` and `- gate: `<command>``, optionally `- size: big` (runs as its own session).
 The state file is what the farm UI reads; it lives in the local-only .marryhut/ folder."""
 import json, re, shutil, subprocess, sys
@@ -101,6 +103,65 @@ def read_state(plan):
     return s
 
 
+FB = "## Feedback"
+TAGGED = re.compile(r"^-\s*\(round (\d+)\)\s")
+
+
+def feedback_items(text):
+    """(line index, text, round or None) for each bullet of the Feedback section, in order."""
+    lines = text.replace("\r\n", "\n").split("\n")
+    out, inside = [], False
+    for i, ln in enumerate(lines):
+        if re.match(r"##\s", ln):
+            inside = ln.strip() == FB
+        elif inside and re.match(r"-\s", ln):
+            m = TAGGED.match(ln)
+            out.append((i, re.sub(r"^-\s*(\(round \d+\)\s)?", "", ln).strip(), int(m.group(1)) if m else None))
+    return lines, out
+
+
+def feedback_state(plan):
+    _, items = feedback_items(Path(plan).read_text(encoding="utf-8"))
+    pending = [x[1] for x in items if x[2] is None]
+    applied = max([x[2] for x in items if x[2]] or [1])
+    return pending, applied
+
+
+def cmd_feedback(plan, hexdata):
+    try:
+        msg = re.sub(r"\s+", " ", bytes.fromhex(hexdata).decode("utf-8")).strip()
+    except Exception as e:
+        print(f"bad feedback data: {e}")
+        return 1
+    if not msg:
+        print("empty feedback")
+        return 1
+    t = Path(plan).read_text(encoding="utf-8").replace("\r\n", "\n")
+    if not re.search(rf"(?m)^{re.escape(FB)}\s*$", t):
+        t = t.rstrip("\n") + f"\n\n{FB}\n"
+    lines, items = feedback_items(t)
+    at = items[-1][0] + 1 if items else next(i for i, ln in enumerate(lines) if ln.strip() == FB) + 1
+    lines.insert(at, "- " + msg)
+    t = "\n".join(lines)
+    if re.search(r"(?m)^status:\s*built\s*$", t):
+        t = re.sub(r"(?m)^status:.*$", "status: ready", t, count=1)
+    Path(plan).write_text(t if t.endswith("\n") else t + "\n", encoding="utf-8")
+    print(json.dumps({"pending": len(items) + 1 - len([x for x in items if x[2]])}))
+    return 0
+
+
+def cmd_accept(plan):
+    t = Path(plan).read_text(encoding="utf-8")
+    lines, items = feedback_items(t)
+    pending = [x for x in items if x[2] is None]
+    rnd = max([x[2] for x in items if x[2]] or [1]) + 1
+    for i, _, _ in pending:
+        lines[i] = re.sub(r"^-\s*", f"- (round {rnd}) ", lines[i])
+    Path(plan).write_text("\n".join(lines), encoding="utf-8")
+    print(json.dumps({"round": rnd, "feedback": [x[1] for x in pending]}, ensure_ascii=False))
+    return 0
+
+
 def cmd_steps(plan, mode=""):
     fm, steps = load(plan)
     old = json.loads(STATE.read_text(encoding="utf-8")) if STATE.exists() else None
@@ -113,7 +174,8 @@ def cmd_steps(plan, mode=""):
         else:
             save({"plan": str(plan), "title": fm["title"], "steps": [{"n": s["n"], "title": s["title"], "owner": s["owner"], "state": "pending", "command": s["gate"]} for s in steps]})
     states = {x["n"]: x["state"] for x in old["steps"]} if keep else {}
-    print(json.dumps({"title": fm["title"], "slug": Path(plan).stem, "steps": [{k: s[k] for k in ("n", "title", "owner", "gate", "size")} | {"body": " ".join(s["body"]), "state": states.get(s["n"], "pending")} for s in steps]}, ensure_ascii=False))
+    pending, applied = feedback_state(plan)
+    print(json.dumps({"title": fm["title"], "slug": Path(plan).stem, "feedback": pending, "round": applied, "steps": [{k: s[k] for k in ("n", "title", "owner", "gate", "size")} | {"body": " ".join(s["body"]), "state": states.get(s["n"], "pending")} for s in steps]}, ensure_ascii=False))
     return 0
 
 
@@ -272,6 +334,10 @@ if __name__ == "__main__":
             sys.exit(cmd_steps(a[1], a[2] if len(a) == 3 else ""))
         if len(a) == 2 and a[0] in ("report", "finish", "eyes"):
             sys.exit({"report": cmd_report, "finish": cmd_finish, "eyes": cmd_eyes}[a[0]](a[1]))
+        if len(a) == 2 and a[0] == "accept":
+            sys.exit(cmd_accept(a[1]))
+        if len(a) == 3 and a[0] == "feedback":
+            sys.exit(cmd_feedback(a[1], a[2]))
         if len(a) >= 3 and a[0] == "strike":
             sys.exit(cmd_strike(a[1], " ".join(a[2:])))
         if len(a) == 4 and a[0] == "splice" and a[2].isdigit():

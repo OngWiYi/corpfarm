@@ -7,6 +7,8 @@ export const meta = {
 const A = typeof args === 'string' ? { goal: args.trim().split(/\s+/)[0], dry: /\bdry\b/.test(args) } : args
 const NS = A.ns ?? 'dreamfarm:'
 const MAX = A.maxAgents ?? 25
+// Re-run after review: the note has a ## Feedback section. Every agent here is new (never continued); each edits the files the earlier run left.
+const RERUN = A.rerun ? ` This is a re-run after review: the note's ## Feedback section holds the changes the user wants; the consolidated goal the user accepted is: ${A.restated ?? '(see the note)'}. Read the earlier result in the repo and edit the files it left; never rebuild them.` : ''
 const ROLES = ['dev', 'qa', 'ui', 'security']
 let used = 0
 let isCapped = false
@@ -62,7 +64,7 @@ function lintPlan(plan) {
 
 async function main() {
   if (A.flat) {
-    const w = await call(`Goal note: ${A.goal}. Build it. Touch only what the goal needs.`, { type: 'dev', schema: WORK })
+    const w = await call(`Goal note: ${A.goal}. Build it. Touch only what the goal needs.${RERUN}`, { type: 'dev', schema: WORK })
     const g = await call(
       `Read the note ${A.goal} with sed. Run from the repo root every backtick command under "## Done when" (skip lines starting eyes:). exit is 0 only if all exit 0, else the first non-zero. tail is the last 15 lines.`,
       { type: 'gate', schema: GATE },
@@ -76,7 +78,7 @@ async function main() {
     let why = ''
     for (let round = 0; round < 2; round++) {
       decision = await call(
-        `Goal note: ${A.goal}. First write vision: the end goal exaggerated to its boldest outcome a user would feel, max 30 words, outcome only, never how, never a new check. Then split THAT vision into 1 to 4 smaller goals; every goal sentence carries the vision's ambition that can be built apart. Each has an id, one sentence, and its own checks (commands from the note's Done-when, never new scope). A goal that lives in one area stays ONE goal; then also write its plan in waves (per task: one role, a prompt of max 60 words, the files, one gate, size). With several goals leave waves empty: a micromanager plans each. checks is the note's whole Done-when. ${why}`,
+        `Goal note: ${A.goal}. First write vision: the end goal exaggerated to its boldest outcome a user would feel, max 30 words, outcome only, never how, never a new check. Then split THAT vision into 1 to 4 smaller goals; every goal sentence carries the vision's ambition that can be built apart. Each has an id, one sentence, and its own checks (commands from the note's Done-when, never new scope). A goal that lives in one area stays ONE goal; then also write its plan in waves (per task: one role, a prompt of max 60 words, the files, one gate, size). With several goals leave waves empty: a micromanager plans each. checks is the note's whole Done-when. ${why}${RERUN}`,
         { type: 'megalord', schema: DECISION },
       )
       const judged = await call(
@@ -96,7 +98,7 @@ async function main() {
       let hint = ''
       for (let round = 0; round < 3; round++) {
         const p = await call(
-          `Goal note: ${A.goal}. Vision: ${decision.vision ?? ''}. Your goal ${g.id}: ${g.goal}. Its checks: ${JSON.stringify(g.checks)}. Prefix every task id with "${g.id}-". ${hint}`,
+          `Goal note: ${A.goal}. Vision: ${decision.vision ?? ''}. Your goal ${g.id}: ${g.goal}. Its checks: ${JSON.stringify(g.checks)}. Prefix every task id with "${g.id}-". ${hint}${RERUN}`,
           { type: 'micromanager', label: `micromanager ${g.id}`, schema: PLAN },
         )
         const bad = lintPlan(p)
@@ -179,7 +181,7 @@ async function main() {
   if (final.pass && !A.dry && !A.noMarry && !isCapped) {
     // Marry the librarian files what this run learned into .marryhut/ and rebuilds the map. Nothing new: NONE.
     shelved = await call(
-      `Goal note: ${A.goal}. It passed. File anything new this run taught (a decision, a fact, a rule), set the goal note's status to built, add one line to her .marryhut/log.md, rebuild the map.`,
+      `Goal note: ${A.goal}. It passed. File anything new this run taught (a decision, a fact, a rule), set the goal note's status to built, add one line to her .marryhut/log.md, rebuild the map.${A.rerun ? ` The user gave feedback (the note's ## Feedback section): update every existing .marryhut/ note the feedback overturned so it states the new fact; never leave the old one.` : ''}`,
       { type: 'marry', schema: obj({ changed: { type: 'string' } }) },
     ).catch(() => null)
   }
@@ -205,7 +207,7 @@ async function arenaFor(g, vision) {
   const cands = (await parallel(LENS.map(lens => async () => {
     let hint = ''
     for (let round = 0; round < 2; round++) {
-      const p = await call(`Goal note: ${A.goal}. Vision: ${vision ?? ''}. Your goal ${g.id}: ${g.goal}. Its checks: ${JSON.stringify(g.checks)}. Prefix every task id with "${g.id}-". Your lens: ${lens} ${hint}`, { type: 'micromanager', label: 'micromanager arena', schema: PLAN })
+      const p = await call(`Goal note: ${A.goal}. Vision: ${vision ?? ''}. Your goal ${g.id}: ${g.goal}. Its checks: ${JSON.stringify(g.checks)}. Prefix every task id with "${g.id}-". Your lens: ${lens} ${hint}${RERUN}`, { type: 'micromanager', label: 'micromanager arena', schema: PLAN })
       const bad = lintPlan(p)
       if (!bad.length) return { lens, plan: p }
       hint = `Your last plan was rejected: ${bad.join('; ')}. Fix exactly these.`
@@ -275,7 +277,7 @@ async function replan(failed, valid) {
 // One task: worker, then a cheap gate agent runs its command. One retry on a failed gate.
 async function runTask(t) {
   const work = extra =>
-    call(`Task ${t.id} for goal ${A.goal}: ${t.prompt}. Touch only: ${t.files.join(', ')}. Gate: ${t.gate}. ${extra}`, { type: t.role, label: `${t.role} ${t.id}`, schema: WORK })
+    call(`Task ${t.id} for goal ${A.goal}: ${t.prompt}. Touch only: ${t.files.join(', ')}. Gate: ${t.gate}. ${extra}${RERUN}`, { type: t.role, label: `${t.role} ${t.id}`, schema: WORK })
   const gate = () =>
     call(`Run this command from the repo root and report its exit code and last 15 lines. Fix nothing. Command: ${t.gate}`, { type: 'gate', label: `gate ${t.id}`, schema: GATE })
   let w = await work(''), g = await gate()
