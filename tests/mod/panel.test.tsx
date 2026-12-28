@@ -100,3 +100,28 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await ui.unmount()
   })
 }
+
+const withLimits = (on: any, rateLimits: unknown[]) => {
+  on('clock.now', () => ({ value: Date.parse('2027-01-10T00:00:00Z') }))
+  on('session.usage', () => ({ value: { context: { percent: 38, tokens: 76000, window: 200000 }, cost: { usd: 1.5 }, rateLimits } }))
+}
+
+for (const surface of ['terminal', 'desktop'] as const) {
+  test(`${surface}: an organization's spend limit gets its own bar`, async ($: any, on: any) => {
+    withLimits(on, [{ kind: 'spend_limit', percentUsed: 45, resetsAt: '2027-02-01T00:00:00Z' }])
+    const ui = await $.ui.mount({ ...PANE, surface })
+    const text = await words(ui)
+    for (const w of ['Organization limit', '55% left', 'what you can still spend, resets in 22d 0h']) expect(text).toContain(w)
+    expect(text).not.toContain('does not share')
+    await ui.unmount()
+  })
+
+  test(`${surface}: no limit from Claude Code means a reason, not a bar`, async ($: any, on: any) => {
+    withLimits(on, [])
+    const ui = await $.ui.mount({ ...PANE, surface })
+    const text = await words(ui)
+    for (const w of ['Organization limit', 'does not share it with plugins']) expect(text).toContain(w)
+    expect((text.match(/% left/g) ?? []).length).toBe(1)
+    await ui.unmount()
+  })
+}

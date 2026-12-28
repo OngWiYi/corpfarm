@@ -1,6 +1,6 @@
 {
   "name": "corpfarm",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "Shape a goal or a plan, let the farm build it, then just talk: every change goes back through the farm. With Marry the librarian and a live panel. Plain markdown, no external services.",
   "author": {
     "name": "PotatoCabbage",
