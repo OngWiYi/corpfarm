@@ -1,5 +1,5 @@
 'use strict'
-// `node --test ui/test` hands node the directory itself; loading it imports every test file here.
+// `node --test tests/farmpulse` hands node the directory itself; loading it imports every test file here.
 const fs = require('fs')
 const path = require('path')
 const { pathToFileURL } = require('url')

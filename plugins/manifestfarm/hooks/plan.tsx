@@ -1,7 +1,7 @@
 import { atom, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
-// Publishes the plan for the shared farm UI engine: atom { plugin: 'manifestfarm', key: 'plan' }.
+// Publishes the plan for farmpulse (the UI plugin): atom { plugin: 'manifestfarm', key: 'plan' }.
 // This plugin draws no pane. cultivate keeps .marryhut/plan-state.json current; this module only mirrors it.
 const plan = atom({ plugin: 'manifestfarm', key: 'plan' } as any, null as any)
 const FILE = '.marryhut/plan-state.json'
@@ -27,7 +27,7 @@ async function sync($: any) {
   await update($, plan, () => next as any)
 }
 
-// The engine runs this inside its own session.start: a plugin may hook that event once.
+// register.tsx runs this inside its session.start: a plugin may hook that event once.
 export async function start($: any, _e: any) {
   void sync($).catch(() => undefined)
   $.clock.every(1500, async () => {
