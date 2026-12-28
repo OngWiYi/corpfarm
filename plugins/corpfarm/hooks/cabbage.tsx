@@ -9,6 +9,7 @@ export type PaneData = {
   title: string
   counters: string
   gauges: Gauge[]
+  noLimit: boolean
   repos: RepoRow[] | null
   roundText: string
   view: FarmView | null
@@ -157,6 +158,13 @@ export function cabbagePane(E: any, t: Theme, p: PaneData) {
               <Text color={d.inkMuted} size="footnote">{[g.left === null || g.left > 20 ? '' : 'running low', g.note].filter(Boolean).join(' · ')}</Text>
             </Box>
           )),
+          p.noLimit && (
+            <Box key="no-limit" flexDirection="column">
+              <Text color={d.ink} weight="bold">Organization limit</Text>
+              <Text color={d.inkMuted} size="footnote">Claude Code does not share it with plugins on this account.</Text>
+              <Link href="https://claude.ai/settings/usage">See your usage in Claude</Link>
+            </Box>
+          ),
           <Text key="counters" color={d.inkMuted}>{p.counters}</Text>,
         ])}
         {p.repos !== null && card('repos-card', 'bread', 'Files Claude changed', null, [

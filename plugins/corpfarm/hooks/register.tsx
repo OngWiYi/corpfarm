@@ -412,11 +412,13 @@ export const pipelineHref = (template: string, repo: string) =>
 
 type Usage = Awaited<ReturnType<EngineInterface['session']['usage']>>
 
+const NO_LIMIT = 'Organization limit: Claude Code does not share it with plugins on this account. See Settings, Usage in Claude.'
+
 function limitRows(usage: Usage | null, now: number) {
   return (usage?.rateLimits ?? []).map(l => {
     const left = Math.max(0, Math.round(100 - l.percentUsed))
     const label =
-      l.kind === 'five_hour' ? '5-hour limit' : l.kind === 'seven_day' ? 'Weekly limit' : l.kind === 'spend_limit' ? 'Monthly limit' : l.kind.replace(/_/g, ' ')
+      l.kind === 'five_hour' ? '5-hour limit' : l.kind === 'seven_day' ? 'Weekly limit' : l.kind === 'spend_limit' ? 'Organization limit' : l.kind.replace(/_/g, ' ')
     const mins = l.resetsAt === undefined ? null : Math.max(0, Math.round((Date.parse(l.resetsAt) - now) / 60000))
     const reset =
       mins === null
@@ -546,13 +548,15 @@ async function draw($: EngineInterface, e: DrawEvent, isWorking: boolean) {
   if (t.design) {
     const gauges = [
       { key: 'context', label: 'Chat memory', left: ctx, note: ctx === null ? 'shows after the first reply' : 'room left before this chat is full' },
-      ...limits.map(l => ({ key: l.key, label: l.label, left: l.left, note: `how much Claude you can still use${l.reset.replace(/^ · /, ', ')}` })),
+      ...limits.map(l => ({ key: l.key, label: l.label, left: l.left, note: `${l.key === 'spend_limit' ? 'what you can still spend' : 'how much Claude you can still use'}${l.reset.replace(/^ · /, ', ')}` })),
     ]
     const files = (r: RepoChange) => [...r.created.map(f => `new: ${f}`), ...r.modified.map(f => `edited: ${f}`), ...r.deleted.map(f => `deleted: ${f}`)]
     return cabbagePane($.ui.resolve(e), t, {
       title: f.title,
       counters: [usage?.cost === undefined ? '' : `$${usage.cost.usd.toFixed(2)} spent`, `${plural(stats.turns, 'message')} from you`, `${plural(stats.tools, 'action')} by Claude`, `${minutes} min`].filter(Boolean).join(' · '),
       gauges,
+      // Claude Code gives a plugin the organization's limit only behind a Claude apps gateway: say so, never a blank bar.
+      noLimit: ctx !== null && limits.length === 0,
       repos: cfg.showChangedRepos
         ? sessionList.map(r => ({ key: r.root, name: r.name, files: files(r), href: pipelineHref(cfg.pipelineUrl, r.name), onOpen: () => openRepo($, r) }))
         : null,
@@ -582,6 +586,7 @@ async function draw($: EngineInterface, e: DrawEvent, isWorking: boolean) {
             </Text>
           ))}
           {ctx !== null && <Text color={t.tone(ctx)}>{gl(ic.context, 'Chat memory', t.bar(ctx), `${ctx}%`, t.words.left)}</Text>}
+          {ctx !== null && limits.length === 0 && <Text color={t.muted}>{NO_LIMIT}</Text>}
         </Box>
         {cfg.showChangedRepos && rule('rule-session')}
         {cfg.showChangedRepos && section('session', f.session, t.info, t.words.nothingChanged, sessionList)}
@@ -609,6 +614,7 @@ async function draw($: EngineInterface, e: DrawEvent, isWorking: boolean) {
           </Text>
         ))}
         {ctx !== null && <Text color={t.tone(ctx)}>{`${ic.context} Chat memory ${t.bar(ctx)} ${ctx}% ${t.words.left}`}</Text>}
+        {ctx !== null && limits.length === 0 && <Text color={t.muted}>{NO_LIMIT}</Text>}
       </Box>
       {cfg.showChangedRepos && section('session', f.session, t.info, t.words.nothingChanged, sessionList)}
       {cfg.showChangedRepos && section('round', roundTitle, t.accent, isWorking ? f.working : f.idle, roundList)}
@@ -737,6 +743,7 @@ async function report($: EngineInterface) {
     const r = await read($, round)
     out.push('', `${t.label(f.session)}: ${line(s, t)}`, ...repoLines(s), `${t.label(f.round)}: ${line(r, t)}`, ...repoLines(r))
   }
+  if (ctx !== null && (usage?.rateLimits ?? []).length === 0) out.push(NO_LIMIT)
   const lines = farmLines(await farmView($), t)
   if (lines.length > 0) out.unshift(...lines, '')
   return out.join('\n')
