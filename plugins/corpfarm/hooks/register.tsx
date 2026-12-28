@@ -444,11 +444,11 @@ async function farmView($: EngineInterface): Promise<FarmView | null> {
 
 /** The row above the prompt: one quiet line, context left and money spent. All else is in the pane. */
 async function drawBand($: EngineInterface, e: DrawEvent) {
+  await read($, statsAtom) // session.measure rewrites it, so the row redraws as the figures move
   const usage = await $.session.usage().catch(() => null)
   const { Text } = $.ui.resolve(e)
   const ctx = contextLeft(usage)
-  const parts = [ctx === null ? '' : `${ctx}% context left`, usage?.cost === undefined ? '' : `$${usage.cost.usd.toFixed(2)} spent`].filter(Boolean)
-  if (parts.length === 0) return null
+  const parts = [ctx === null ? 'context shows after the first reply' : `${ctx}% context left`, usage?.cost === undefined ? '' : `$${usage.cost.usd.toFixed(2)} spent`].filter(Boolean)
   const isLow = ctx !== null && ctx <= 20
   return (
     <Text key="corpfarm-band" dimColor={!isLow} color={isLow ? 'red' : undefined} wrap="truncate-end">
