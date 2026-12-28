@@ -1,4 +1,4 @@
-import { expect, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
 
 const NAME = 'corpfarm'
 const PANE = {
@@ -136,3 +136,24 @@ test('the row above the prompt says so when chat memory runs low, and stays shor
   expect(text).not.toContain('CHAT MEMORY')
   await ui.unmount()
 })
+
+const BUDGET = { theme: 'sakura', layout: 'both', ide: 'auto', showChangedRepos: true, pipelineUrl: '', monthlyBudget: 100 }
+for (const surface of ['terminal', 'desktop'] as const) {
+  test(`${surface}: a monthly budget counts what this computer spent`, async ($: any, on: any) => {
+    const now = new Date(2027, 0, 10, 12).getTime()
+    const usage = { startedAt: now, context: { percent: 38, tokens: 76000, window: 200000 }, cost: { usd: 5 }, rateLimits: [] }
+    on('state.get', (_: any, e: any, next: any) => (e.key === 'config' ? { value: { value: BUDGET, version: 1 } } : next(e)))
+    on('clock.now', () => ({ value: now }))
+    on('session.id', () => ({ value: 'chat-1' }))
+    mock.store(on, { spend: { month: '2027-01', total: 20, seen: [] } })
+    on('session.usage', () => ({ value: usage }))
+    on('session.measure', (_: any, e: any) => ({ changed: e.changed }))
+    const ui = await $.ui.mount({ ...PANE, surface })
+    await $.session.measure({ ...usage, changed: ['cost'] })
+    await $.session.measure({ ...usage, changed: ['cost'] }) // the same cost twice counts once
+    const text = await words(ui)
+    for (const w of ['Monthly budget', '75% left', 'about $25.00 of $100 spent on this computer']) expect(text).toContain(w)
+    expect(text).not.toContain('does not share')
+    await ui.unmount()
+  })
+}

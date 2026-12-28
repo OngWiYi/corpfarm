@@ -9,6 +9,7 @@ export type Config = {
   ide: IdeId | 'auto'
   showChangedRepos: boolean
   pipelineUrl: string
+  monthlyBudget: number
 }
 export type ConfigKey = keyof Config
 
@@ -32,6 +33,14 @@ export function applySetting(
   key: string,
   value: unknown,
 ): { ok: true; key: ConfigKey; config: Config } | { ok: false; error: string }
+
+// the monthly budget
+export type Ledger = { month: string; total: number; seen: Array<{ id: string; usd: number }> }
+export function monthOf(ms: number): string
+export function openLedger(raw: unknown, month: string): Ledger
+export function addSpend(raw: unknown, chat: { id: string; usd: number; startedAt: number; now: number }): Ledger
+export function setSpent(raw: unknown, usd: number, now: number): Ledger
+export function budgetRow(budget: number, total: number): { left: number; note: string } | null
 
 export type IconName =
   | 'repo' | 'new' | 'edit' | 'del' | 'pipeline' | 'cost' | 'usage' | 'context' | 'turns' | 'tools' | 'time'

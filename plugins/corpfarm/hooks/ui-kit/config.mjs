@@ -12,6 +12,7 @@ export const DEFAULTS = Object.freeze({
   ide: 'auto',
   showChangedRepos: true,
   pipelineUrl: '',
+  monthlyBudget: 0,
 })
 
 export const CONFIG_FILE_REL = '.claude/corpfarm/config.json'
@@ -37,6 +38,13 @@ const url = (v) => {
   return s === '' || /^https?:\/\/\S+$/i.test(s) ? s : undefined
 }
 
+/** Dollars a month; 0, none or off for no budget. `$1,500` is read too. */
+const dollars = (v) => {
+  if (typeof v === 'string' && /^\s*(none|off|-)?\s*$/i.test(v)) return 0
+  const n = typeof v === 'string' ? Number(v.replace(/[$,\s]/g, '')) : v
+  return typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 1e6 ? n : undefined
+}
+
 // one validator per key: returns the normalised value, or undefined when invalid
 const VALIDATORS = {
   theme: oneOf(THEMES),
@@ -44,6 +52,7 @@ const VALIDATORS = {
   ide: oneOf(IDE_CHOICES),
   showChangedRepos: bool,
   pipelineUrl: url,
+  monthlyBudget: dollars,
 }
 
 export const CONFIG_KEYS = Object.freeze(Object.keys(VALIDATORS))
@@ -83,6 +92,7 @@ const HINTS = {
   layout: `use one of: ${LAYOUTS.join(', ')}`,
   ide: `use one of: ${IDE_CHOICES.join(', ')}`,
   showChangedRepos: 'use true or false',
+  monthlyBudget: 'use dollars a month, like 100, or none',
   pipelineUrl: 'use an http(s) URL (with {repo}) or "" for none',
 }
 

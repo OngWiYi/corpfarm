@@ -29,6 +29,8 @@ export type PulseConfig = {
   ide: 'auto' | 'webstorm' | 'intellij' | 'vscode' | 'cursor' | 'claude' | 'notepadpp'
   showChangedRepos: boolean
   pipelineUrl: string
+  /** dollars a month the user set; 0 = none */
+  monthlyBudget: number
 }
 
 /** What the plugin found out about the machine at session start. */
@@ -77,6 +79,9 @@ export type Run = {
   pending?: number
 }
 
+/** What this computer's chats spent in a calendar month (`2027-01`), estimated. */
+export type MonthSpend = { month: string; total: number }
+
 declare module 'claude-code' {
   interface PluginState {
     corpfarm: {
@@ -84,6 +89,7 @@ declare module 'claude-code' {
       session: RepoChange[]
       stats: PulseStats
       note: string | null
+      month: MonthSpend
       config: PulseConfig
       host: PulseHost | null
       /** extra session directories (from /add-dir) */

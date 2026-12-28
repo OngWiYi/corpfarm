@@ -29,6 +29,7 @@ The session beside the chat, plus the farm at work.
 | `layout` | `panel` (side pane) · `band` (above the prompt) · `both` | `both` |
 | `ide` | `auto` · `webstorm` · `intellij` · `vscode` · `cursor` · `claude` · `notepadpp` (Windows only) | `auto` |
 | `showChangedRepos` | `true` · `false` | `true` |
+| `monthlyBudget` | your own monthly limit in dollars, for accounts whose limit Claude Code does not share; `none` = off. Counts this computer's chats, as an estimate, and starts over on the 1st. `/farm-settings monthSpent 42.50` corrects what was spent so far | `0` |
 | `pipelineUrl` | URL template, `{repo}` is replaced by the repo name; empty = no link | `""` |
 
 Effective config = defaults, then the plugin's `userConfig` (set at install or in `/config`), then `~/.claude/corpfarm/config.json`. The file is re-read at session start and whenever `/farm-settings` runs.
