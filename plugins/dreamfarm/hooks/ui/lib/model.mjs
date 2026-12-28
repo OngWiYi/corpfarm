@@ -1,8 +1,7 @@
-'use strict'
 // One panel model, drawn the same on every surface (side pane and band). Plain strings, no UI library.
-const themes = require('../themes.json')
+import { themes } from '../themes.mjs'
 
-const WIDTH = 44 // the pane opens 46 columns wide; 2 go to its border
+export const WIDTH = 44 // the pane opens 46 columns wide; 2 go to its border
 const STATES = ['pending', 'running', 'passed', 'failed']
 const WORKER_STATE = { run: 'running', done: 'passed', fail: 'failed', stop: 'pending' }
 
@@ -11,7 +10,7 @@ const tone = state => (state === 'passed' ? 'ok' : state === 'failed' ? 'bad' : 
 
 // state: { installed: {dreamfarm, manifestfarm}, workers: [...], plan: {title, steps:[{title, owner, state, gate}]} | null }
 // Only installed plugins get a section. Returns { header, sections:[{title, rows:[{text, tone}]}] }.
-function build(state, cfg, width = WIDTH) {
+export function build(state, cfg, width = WIDTH) {
   const th = themes[cfg.theme] || themes.modern
   const I = th.icons
   const sections = []
@@ -47,7 +46,7 @@ function build(state, cfg, width = WIDTH) {
 }
 
 // Flat text form: what the band prints. The side pane draws the same sections as coloured rows.
-function toLines(model) {
+export function toLines(model) {
   const out = []
   for (const s of model.sections) {
     out.push(s.title.toUpperCase())
@@ -56,4 +55,3 @@ function toLines(model) {
   return out.length ? out : ['no farm plugin installed']
 }
 
-module.exports = { build, toLines, WIDTH }

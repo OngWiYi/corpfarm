@@ -28,19 +28,19 @@ async function sync($: any) {
 }
 
 // The engine runs this inside its own session.start: a plugin may hook that event once.
-export async function start($: any, e: any, next: any) {
-  void sync($)
+export async function start($: any, _e: any) {
+  void sync($).catch(() => undefined)
   $.clock.every(1500, async () => {
     if (isPolling) return
     isPolling = true
     try {
       await sync($)
+    } catch {
+      // a failed tick is retried on the next one
     } finally {
       isPolling = false
     }
   })
-
-  return next(e)
 }
 
 export const register: Register = on => {
