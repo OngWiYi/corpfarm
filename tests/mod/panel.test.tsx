@@ -62,7 +62,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount(BAND)
     const text = await words(ui)
     expect(text).toContain('beneath')
-    expect(text.replace(/ \| beneath|beneath \| /, '').trim()).toBe('62% context left · $1.50 spent')
+    expect(text.replace(/ \| beneath|beneath \| /, '').trim()).toMatch(/^CHAT MEMORY \|( ■+□+ \|)? 62% left \|  \$1\.50 spent$/)
     expect((await ui.findAll({ type: 'Button' })).length).toBe(0)
     await ui.unmount()
   })
@@ -74,10 +74,10 @@ test('the row above the prompt follows the figures as they move', async ($: any,
   on('session.usage', () => ({ value: usage }))
   on('session.measure', (_: any, e: any) => ({ changed: e.changed }))
   const ui = await $.ui.mount({ plugin: NAME, component: 'AbovePrompt', surface: 'desktop', props: { hasSurvey: false, isWorking: false, isCollapsed: false } })
-  expect(await words(ui)).toContain('context shows after the first reply') // never an empty row
+  expect(await words(ui)).toContain('shows after the first reply') // never an empty row
   usage = { context: { percent: 38, tokens: 76000, window: 200000 }, cost: { usd: 1.5 }, rateLimits: [] }
   await $.session.measure({ ...usage, changed: ['context', 'cost'] })
-  expect(await words(ui)).toContain('62% context left · $1.50 spent')
+  expect(await words(ui)).toContain('62% left')
   await ui.unmount()
 })
 
@@ -125,3 +125,14 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await ui.unmount()
   })
 }
+
+test('the row above the prompt says so when chat memory runs low, and stays short when narrow', async ($: any, on: any) => {
+  on('clock.now', () => ({ value: 70000 }))
+  on('session.usage', () => ({ value: { context: { percent: 88, tokens: 176000, window: 200000 }, cost: { usd: 9 }, rateLimits: [] } }))
+  const ui = await $.ui.mount({ plugin: NAME, component: 'AbovePrompt', surface: 'desktop', props: { hasSurvey: false, isWorking: false, isCollapsed: false, bodyColumns: 40 } })
+  const text = await words(ui)
+  expect(text).toContain('12% left, running low')
+  expect(text).toContain('$9.00 spent')
+  expect(text).not.toContain('CHAT MEMORY')
+  await ui.unmount()
+})

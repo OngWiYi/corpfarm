@@ -26,7 +26,7 @@ import {
   theme,
 } from './ui-kit/index.mjs'
 import type { FarmView, IdeId, Theme } from './ui-kit/index.mjs'
-import { cabbagePane } from './cabbage'
+import { cabbagePane, cabbageRow } from './cabbage'
 import { remember, settle, start, track } from './state'
 
 const PANE = 'corpfarm'
@@ -450,6 +450,11 @@ async function drawBand($: EngineInterface, e: DrawEvent) {
   const usage = await $.session.usage().catch(() => null)
   const { Text } = $.ui.resolve(e)
   const ctx = contextLeft(usage)
+  const t = theme((await read($, configAtom)).theme)
+  if (t.design) {
+    const columns = (e as { props?: { bodyColumns?: number } }).props?.bodyColumns ?? 80
+    return cabbageRow($.ui.resolve(e), t, { left: ctx, spent: usage?.cost === undefined ? null : `$${usage.cost.usd.toFixed(2)}`, columns })
+  }
   const parts = [ctx === null ? 'context shows after the first reply' : `${ctx}% context left`, usage?.cost === undefined ? '' : `$${usage.cost.usd.toFixed(2)} spent`].filter(Boolean)
   const isLow = ctx !== null && ctx <= 20
   return (

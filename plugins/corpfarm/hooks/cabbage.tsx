@@ -186,3 +186,41 @@ export function cabbagePane(E: any, t: Theme, p: PaneData) {
     </Box>
   )
 }
+
+export type RowData = { left: number | null; spent: string | null; columns: number }
+
+/** The row above the prompt in the same look: one bar, chat memory left and money spent. The words are text, so they show even where a picture does not. */
+export function cabbageRow(E: any, t: Theme, p: RowData) {
+  const { Box, Text, Svg } = E
+  const d = t.design!
+  const isArt = Svg !== undefined
+  const isLow = p.left !== null && p.left <= 20
+  const isWide = p.columns >= 56
+  const fill = isLow ? d.danger : d.pink
+  const word = p.left === null ? 'shows after the first reply' : `${p.left}% left${isLow ? ', running low' : ''}`
+  return (
+    <Box
+      key="cabbage-row"
+      backgroundColor={d.surface}
+      {...(isArt ? { borderStyle: 'bold', borderColor: d.ink } : {})}
+      paddingX={1}
+      gap={1}
+      alignItems="center"
+      justifyContent="space-between"
+    >
+      <Box gap={1} alignItems="center" flexShrink={1}>
+        {isArt && <Svg source={mascotSvg()} alt="" width={22} height={22} />}
+        {isWide && <Text color={d.ink} weight="bold" wrap="truncate-end">CHAT MEMORY</Text>}
+        {p.left !== null && isWide && (isArt ? (
+          <Box width={14} height={0.5} flexShrink={0} backgroundColor={d.tint}>
+            <Box width={`${Math.round(p.left)}%`} height={0.5} backgroundColor={fill} />
+          </Box>
+        ) : (
+          <Text color={fill}>{t.bar(p.left)}</Text>
+        ))}
+        <Text color={p.left === null ? d.inkMuted : isLow ? d.danger : d.cyan} weight={p.left === null ? 'regular' : 'bold'} mono={p.left !== null} tabular wrap="truncate-end">{word}</Text>
+      </Box>
+      {p.spent !== null && <Box flexShrink={0}><Text backgroundColor={d.pink} color={d.onBright} weight="bold" mono tabular>{` ${p.spent} spent `}</Text></Box>}
+    </Box>
+  )
+}
