@@ -67,3 +67,16 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await ui.unmount()
   })
 }
+
+test('the row above the prompt follows the figures as they move', async ($: any, on: any) => {
+  let usage: any = { context: { tokens: 0, window: 200000 }, rateLimits: [] }
+  on('clock.now', () => ({ value: 70000 }))
+  on('session.usage', () => ({ value: usage }))
+  on('session.measure', (_: any, e: any) => ({ changed: e.changed }))
+  const ui = await $.ui.mount({ plugin: NAME, component: 'AbovePrompt', surface: 'desktop', props: { hasSurvey: false, isWorking: false, isCollapsed: false } })
+  expect(await words(ui)).toContain('context shows after the first reply') // never an empty row
+  usage = { context: { percent: 38, tokens: 76000, window: 200000 }, cost: { usd: 1.5 }, rateLimits: [] }
+  await $.session.measure({ ...usage, changed: ['context', 'cost'] })
+  expect(await words(ui)).toContain('62% context left · $1.50 spent')
+  await ui.unmount()
+})
