@@ -6,8 +6,11 @@
   farm.py accept [note]    < restatement         the user accepted the restated changes: prints what to run
   farm.py accepted [note]                        the user accepted the result: the run is closed
   farm.py status                                 where things stand (a new chat starts here)
+In a Claude project, which hands out work itself, go names no workflow: the thread builds, then
+  farm.py check [note]                           runs the note's own checks, the only way to a pass there
+  farm.py hello                                  the project rules, read at session start; silent anywhere else
 Notes: goals/ and plans/, or vault/goals and vault/plans. The run lives in .marryhut/run.json, which the panel reads."""
-import json, re, sys, time
+import contextlib, io, json, re, sys, time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -20,6 +23,8 @@ RUN = planlib.HUT / "run.json"
 DIRS = {"goal": ("goals", "vault/goals"), "plan": ("plans", "vault/plans")}
 BUILD = f"/{NAME}:megafarm"
 ASK = "Ask: accept it, or what to change?"
+PROJECT = marryhut.PROJECT
+SELF = f"python3 -I {Path(__file__).resolve().as_posix()}"
 
 
 def say(code=0, **out):
@@ -108,6 +113,8 @@ def go(words):
     if n["round"] > 1 and not accepted:  # another machine or a cleared hut: the note still holds the accepted changes
         _, items = planlib.feedback_items(Path(n["note"]).read_text(encoding="utf-8"))
         accepted = "; ".join(t for _, t, r in items if r == n["round"])
+    if PROJECT:
+        return build_here(n, accepted, dry)
     if n["kind"] == "plan":
         args = {"plan": n["note"], "root": ROOT.as_posix()}
         if accepted:
@@ -119,12 +126,79 @@ def go(words):
     if dry:
         args["dry"] = True
     else:
-        (planlib.HUT / "strikes" / (Path(n["note"]).stem + ".md")).unlink(missing_ok=True)  # three strikes are per run
-        save({"note": n["note"], "kind": n["kind"], "title": n["title"], "state": "running", "at": int(time.time() * 1000), "round": n["round"], "accepted": accepted})
+        begin(n, accepted)
     return say(workflow=f"{NAME}:{'cultivate' if n['kind'] == 'plan' else 'farm'}", args=args)
 
 
+def begin(n, accepted):
+    (planlib.HUT / "strikes" / (Path(n["note"]).stem + ".md")).unlink(missing_ok=True)  # three strikes are per run
+    save({"note": n["note"], "kind": n["kind"], "title": n["title"], "state": "running", "at": int(time.time() * 1000), "round": n["round"], "accepted": accepted})
+
+
+def build_here(n, accepted, dry):
+    """In a project: no workflow and no bosses. The thread builds, the note's own checks decide."""
+    out = {"build": n["note"], "kind": n["kind"]}
+    if accepted:
+        out["accepted"] = accepted
+    if dry:
+        return say(**out, next="Say in a few lines what you would build and which checks prove it. Ask: build it?")
+    begin(n, accepted)
+    how = "Build one step, run the check, go on: it halts at the first step that is not there yet." if n["kind"] == "plan" else "Build it, then run the check."
+    edit = " Edit the files already there, never rebuild them." if accepted else ""
+    return say(**out, check=f"{SELF} check {n['note']}", next=f"Build it yourself in this thread: no Workflow, no farm bosses. Touch only what the note needs.{edit} {how}")
+
+
+def check(words):
+    n = current(words)
+    if isinstance(n, int):
+        return n
+    if n["pending"] or n["status"] not in ("ready", "built"):
+        why = f"{len(n['pending'])} changes are not accepted yet" if n["pending"] else f"status is {n['status'] or 'missing'}, not ready"
+        return say(1, problems=[why], note=n["note"], next="Build nothing before the user says yes.")
+    r = run() or {}
+    if r.get("note") != n["note"]:
+        begin(n, None)
+    if n["kind"] == "plan":
+        commands = [s["gate"] for s in planlib.load(n["note"])[1]]
+        with contextlib.redirect_stdout(io.StringIO()):
+            planlib.cmd_steps(n["note"])
+    else:
+        text = Path(n["note"]).read_text(encoding="utf-8")
+        part = re.search(r"(?ms)^## Done when\n(.*?)(?=^## |\Z)", text)
+        lines = [ln for ln in (part.group(1) if part else "").splitlines() if not re.match(r"\s*-\s*eyes:", ln)]
+        commands = [c for ln in lines for c in re.findall(r"`([^`]+)`", ln)]
+    failing = []
+    for i, c in enumerate(commands, 1):
+        if n["kind"] == "plan":
+            with contextlib.redirect_stdout(io.StringIO()) as said:
+                planlib.cmd_gate(n["note"], i)
+            got = json.loads(said.getvalue())
+            code, tail = got["exit"], got["tail"]
+        else:
+            code, out = planlib.shell(c)
+            tail = "\n".join(out.strip().splitlines()[-planlib.TAIL:])
+            if not code and tail.split("\n")[-1].strip().lower() == "fail":
+                code = 1  # the goal template allows a command that only prints pass or fail
+        if code:
+            failing.append({"step": i, "command": c, "exit": code, "tail": tail})
+            if n["kind"] == "plan":
+                break  # later steps wait for this one
+    if failing:
+        set_status(n["note"], "ready")
+        return say(1, result="fail", failing=failing, next=f"Not done. Fix it and check again. Stuck after 3 tries: {SELF} done fail <why>, then tell the user what failed.")
+    if n["kind"] == "plan":
+        with contextlib.redirect_stdout(io.StringIO()):
+            planlib.cmd_finish(n["note"])
+    return finish("pass", "", checks=len(commands))
+
+
 def done(result, why):
+    if PROJECT and result == "pass":
+        return check([])  # there only the checks can say pass
+    return finish(result, why)
+
+
+def finish(result, why, **more):
     r = run()
     if not r:
         return say(1, problems=["no run to finish"], next=BUILD)
@@ -134,7 +208,9 @@ def done(result, why):
         return say(1, problems=["the plan is not done: a gate has not exited 0"], next="farm.py done fail <why>")
     look = eyes(r["note"])
     save(dict(r, state="review", result=result, why=why, look=look, pending=0, end=int(time.time() * 1000)))
-    return say(result=result, look=look, next=ASK)
+    if PROJECT and result == "pass":
+        more["next"] = f"Commit and push the work with its note. A lasting fact or an overturned one: {NAME}:marry files it first. Show the result and the look lines. {ASK}"
+    return say(**{"result": result, "look": look, "next": ASK, **more})
 
 
 def current(words):
@@ -186,6 +262,13 @@ def accepted(words):
     return say(closed=n["note"], next=f"Next idea: /{NAME}:dream")
 
 
+def hello():
+    if PROJECT:
+        text = (ROOT / "project.md").read_text(encoding="utf-8")
+        print(text.replace("{F}", SELF).replace("{ROOT}", ROOT.as_posix()).replace("{NAME}", NAME).strip())
+    return 0
+
+
 def status():
     r = run()
     ready = short(x for x in notes() if x["status"] == "ready")
@@ -206,6 +289,10 @@ if __name__ == "__main__":
             sys.exit(go(rest))
         if a[:1] == ["done"] and rest[:1] and rest[0] in ("pass", "fail"):
             sys.exit(done(rest[0], " ".join(rest[1:])))
+        if a[:1] == ["check"]:
+            sys.exit(check(rest))
+        if a[:1] == ["hello"]:
+            sys.exit(hello())
         if a[:1] == ["feedback"]:
             sys.exit(feedback(rest, sys.stdin.read()))
         if a[:1] == ["accept"]:

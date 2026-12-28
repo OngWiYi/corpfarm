@@ -37,7 +37,9 @@ done
 - eyes: open it
 `
 
-export function project(files) {
+export function project(files, { claudeProject = false } = {}) {
+  // These tests may themselves run inside a Claude project.
+  const env = { ...process.env, CLAUDE_CODE_PROJECTS_SESSION: claudeProject ? '1' : '' }
   const dir = mkdtempSync(path.join(tmpdir(), 'farm-'))
   for (const [f, t] of Object.entries(files)) { mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); writeFileSync(path.join(dir, f), t) }
   const at = (f) => path.join(dir, f)
@@ -47,8 +49,9 @@ export function project(files) {
     write: (f, t) => writeFileSync(at(f), t),
     has: (f) => existsSync(at(f)),
     run: () => (existsSync(at('.marryhut/run.json')) ? JSON.parse(readFileSync(at('.marryhut/run.json'), 'utf8')) : null),
+    script: (name, ...args) => spawnSync('python3', ['-I', path.join(ROOT, 'scripts', name), ...args], { cwd: dir, env, encoding: 'utf8' }),
     farm: (args, input = '') => {
-      const r = spawnSync('python3', ['-I', path.join(ROOT, 'scripts/farm.py'), ...args], { cwd: dir, input, encoding: 'utf8' })
+      const r = spawnSync('python3', ['-I', path.join(ROOT, 'scripts/farm.py'), ...args], { cwd: dir, env, input, encoding: 'utf8' })
       if (!r.stdout.trim().startsWith('{')) throw new Error(r.stdout + r.stderr)
       return JSON.parse(r.stdout)
     },
