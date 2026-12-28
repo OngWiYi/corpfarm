@@ -6,35 +6,15 @@
   },
   "plugins": [
     {
-      "name": "dreamfarm",
-      "source": "./plugins/dreamfarm",
-      "description": "Define a goal, build it: a lead, planners, workers and gates run a plain-markdown agent farm with Marry the librarian and a live HUD. No external services.",
+      "name": "corpfarm",
+      "source": "./plugins/corpfarm",
+      "description": "Shape a goal or a plan, let the farm build it, then just talk: every change goes back through the farm. With Marry the librarian and a live panel. Plain markdown, no external services.",
       "author": {
         "name": "PotatoCabbage",
         "url": "https://github.com/OngWiYi"
       },
-      "version": "0.2.3"
-    },
-    {
-      "name": "manifestfarm",
-      "source": "./plugins/manifestfarm",
-      "description": "Plan-centric twin of dreamfarm: manifest a plan, build it with the farm. Shares Marry and .marryhut/.",
-      "author": {
-        "name": "PotatoCabbage",
-        "url": "https://github.com/OngWiYi"
-      },
-      "version": "0.3.7"
-    },
-    {
-      "name": "farmpulse",
-      "source": "./plugins/farmpulse",
-      "description": "Session pulse for the farm: cost, usage and context left, changed repos and the dreamfarm and manifestfarm panel in one place.",
-      "author": {
-        "name": "PotatoCabbage",
-        "url": "https://github.com/OngWiYi"
-      },
-      "version": "0.1.0"
+      "version": "0.4.0"
     }
   ],
-  "description": "farmpulse (the UI), dreamfarm (goal-centric) and manifestfarm (plan-centric) agent farms sharing Marry the librarian and .marryhut/."
+  "description": "corpfarm: one plugin that shapes a goal or a plan, builds it with a farm of agents, and keeps every later change in the farm."
 }

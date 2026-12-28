@@ -1,0 +1,76 @@
+{
+  "name": "corpfarm",
+  "version": "0.4.0",
+  "description": "Shape a goal or a plan, let the farm build it, then just talk: every change goes back through the farm. With Marry the librarian and a live panel. Plain markdown, no external services.",
+  "author": {
+    "name": "PotatoCabbage",
+    "url": "https://github.com/OngWiYi"
+  },
+  "homepage": "https://github.com/OngWiYi/corpfarm",
+  "repository": "https://github.com/OngWiYi/corpfarm",
+  "license": "UNLICENSED",
+  "keywords": [
+    "agents",
+    "workflow",
+    "markdown",
+    "knowledge-base",
+    "hud",
+    "corporate"
+  ],
+  "icon": "./assets/icon.png",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "theme": {
+      "type": "string",
+      "title": "Theme",
+      "description": "Look of the panel: sakura (day), night, modern, playful, clean or neon",
+      "default": "sakura",
+      "options": [
+        "sakura",
+        "night",
+        "modern",
+        "playful",
+        "clean",
+        "neon"
+      ]
+    },
+    "layout": {
+      "type": "string",
+      "title": "Layout",
+      "description": "Where it draws: panel (side pane), band (above the prompt) or both",
+      "default": "both",
+      "options": [
+        "panel",
+        "band",
+        "both"
+      ]
+    },
+    "ide": {
+      "type": "string",
+      "title": "IDE",
+      "description": "Where a clicked repo opens; auto picks the first installed IDE, claude keeps it inside Claude",
+      "default": "auto",
+      "options": [
+        "auto",
+        "webstorm",
+        "intellij",
+        "vscode",
+        "cursor",
+        "claude",
+        "notepadpp"
+      ]
+    },
+    "showChangedRepos": {
+      "type": "boolean",
+      "title": "Show changed repos",
+      "description": "List the repos (inside this session's folder) that Claude changed",
+      "default": true
+    },
+    "pipelineUrl": {
+      "type": "string",
+      "title": "Pipeline URL",
+      "description": "Link template for a repo's pipeline, {repo} is replaced by the repo name; empty for no link",
+      "default": ""
+    }
+  }
+}
