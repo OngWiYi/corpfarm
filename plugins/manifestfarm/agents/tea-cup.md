@@ -1,6 +1,6 @@
 ---
-name: plan-auditor
-description: Level 2 for plans. Reports plan-foreman and plan-lead faults.
+name: tea-cup
+description: Level 2 for plans. Reports momager and krisj faults.
 tools: Read
 model: sonnet
 ---
