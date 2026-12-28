@@ -3,7 +3,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { Worker } from '../types'
 
-// Publishes worker state for the shared farm UI engine (hooks/ui/engine.tsx): atom { plugin: 'dreamfarm', key: 'workers' }.
+// Publishes worker state for the farmpulse UI plugin: atom { plugin: 'dreamfarm', key: 'workers' }.
 // This plugin draws no pane.
 const workers = atom({ plugin: 'dreamfarm', key: 'workers' } as const, [])
 const runs = atom({ plugin: 'dreamfarm', key: 'runs' } as const, [])
@@ -103,7 +103,7 @@ async function poll($: EngineInterface) {
   if (fresh.some(w => w.state === 'run')) await pull($)
 }
 
-// The engine runs this inside its own session.start: a plugin may hook that event once.
+// register.tsx runs this inside its session.start: a plugin may hook that event once.
 export async function start($: EngineInterface, _e: any) {
   await update($, workers, w => w)
   void pull($).catch(() => undefined)

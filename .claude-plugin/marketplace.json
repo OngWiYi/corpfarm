@@ -13,7 +13,7 @@
         "name": "PotatoCabbage",
         "url": "https://github.com/OngWiYi"
       },
-      "version": "0.2.1"
+      "version": "0.2.2"
     },
     {
       "name": "manifestfarm",
@@ -23,8 +23,18 @@
         "name": "PotatoCabbage",
         "url": "https://github.com/OngWiYi"
       },
-      "version": "0.3.5"
+      "version": "0.3.6"
+    },
+    {
+      "name": "farmpulse",
+      "source": "./plugins/farmpulse",
+      "description": "Session pulse for the farm: cost, usage and context left, changed repos and the dreamfarm and manifestfarm panel in one place.",
+      "author": {
+        "name": "PotatoCabbage",
+        "url": "https://github.com/OngWiYi"
+      },
+      "version": "0.1.0"
     }
   ],
-  "description": "dreamfarm (goal-centric) and manifestfarm (plan-centric) agent farms sharing Marry the librarian and .marryhut/."
+  "description": "farmpulse (the UI), dreamfarm (goal-centric) and manifestfarm (plan-centric) agent farms sharing Marry the librarian and .marryhut/."
 }
