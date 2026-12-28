@@ -416,7 +416,7 @@ function limitRows(usage: Usage | null, now: number) {
   return (usage?.rateLimits ?? []).map(l => {
     const left = Math.max(0, Math.round(100 - l.percentUsed))
     const label =
-      l.kind === 'five_hour' ? '5-hour' : l.kind === 'seven_day' ? 'Weekly' : l.kind === 'spend_limit' ? 'Monthly' : l.kind.replace(/_/g, ' ')
+      l.kind === 'five_hour' ? '5-hour limit' : l.kind === 'seven_day' ? 'Weekly limit' : l.kind === 'spend_limit' ? 'Monthly limit' : l.kind.replace(/_/g, ' ')
     const mins = l.resetsAt === undefined ? null : Math.max(0, Math.round((Date.parse(l.resetsAt) - now) / 60000))
     const reset =
       mins === null
@@ -545,19 +545,18 @@ async function draw($: EngineInterface, e: DrawEvent, isWorking: boolean) {
 
   if (t.design) {
     const gauges = [
-      ...(ctx === null ? [] : [{ key: 'context', label: 'Context', left: ctx, note: '' }]),
-      ...limits.map(l => ({ key: l.key, label: l.label, left: l.left, note: l.reset.replace(/^ · /, '') })),
+      { key: 'context', label: 'Chat memory', left: ctx, note: ctx === null ? 'shows after the first reply' : 'room left before this chat is full' },
+      ...limits.map(l => ({ key: l.key, label: l.label, left: l.left, note: `how much Claude you can still use${l.reset.replace(/^ · /, ', ')}` })),
     ]
-    const counts = (r: RepoChange) =>
-      [[r.created.length, 'new'], [r.modified.length, 'edited'], [r.deleted.length, 'gone']].filter(([n]) => n).map(([n, w]) => `${n} ${w}`).join(' · ')
+    const files = (r: RepoChange) => [...r.created.map(f => `new: ${f}`), ...r.modified.map(f => `edited: ${f}`), ...r.deleted.map(f => `deleted: ${f}`)]
     return cabbagePane($.ui.resolve(e), t, {
       title: f.title,
-      counters: [usage?.cost === undefined ? '' : `$${usage.cost.usd.toFixed(2)}`, plural(stats.turns, 'turn'), plural(stats.tools, 'tool call'), `${minutes}m`].filter(Boolean).join(' · '),
+      counters: [usage?.cost === undefined ? '' : `$${usage.cost.usd.toFixed(2)} spent`, `${plural(stats.turns, 'message')} from you`, `${plural(stats.tools, 'action')} by Claude`, `${minutes} min`].filter(Boolean).join(' · '),
       gauges,
       repos: cfg.showChangedRepos
-        ? sessionList.map(r => ({ key: r.root, name: r.name, counts: counts(r), href: pipelineHref(cfg.pipelineUrl, r.name), onOpen: () => openRepo($, r) }))
+        ? sessionList.map(r => ({ key: r.root, name: r.name, files: files(r), href: pipelineHref(cfg.pipelineUrl, r.name), onOpen: () => openRepo($, r) }))
         : null,
-      roundText: `${f.round}: ${roundList.length === 0 ? (isWorking ? f.working : f.idle) : summary(roundList)}`,
+      roundText: `Since your last message: ${plural(fileCount(roundList), 'file')}`,
       view,
       message,
       columns: (e as { props?: { bodyColumns?: number } }).props?.bodyColumns ?? 40,
@@ -582,7 +581,7 @@ async function draw($: EngineInterface, e: DrawEvent, isWorking: boolean) {
               <Text color={t.muted}>{l.reset}</Text>
             </Text>
           ))}
-          {ctx !== null && <Text color={t.tone(ctx)}>{gl(ic.context, 'Context', t.bar(ctx), `${ctx}%`, t.words.left)}</Text>}
+          {ctx !== null && <Text color={t.tone(ctx)}>{gl(ic.context, 'Chat memory', t.bar(ctx), `${ctx}%`, t.words.left)}</Text>}
         </Box>
         {cfg.showChangedRepos && rule('rule-session')}
         {cfg.showChangedRepos && section('session', f.session, t.info, t.words.nothingChanged, sessionList)}
@@ -609,7 +608,7 @@ async function draw($: EngineInterface, e: DrawEvent, isWorking: boolean) {
             <Text color={t.muted}>{l.reset}</Text>
           </Text>
         ))}
-        {ctx !== null && <Text color={t.tone(ctx)}>{`${ic.context} Context ${t.bar(ctx)} ${ctx}% ${t.words.left}`}</Text>}
+        {ctx !== null && <Text color={t.tone(ctx)}>{`${ic.context} Chat memory ${t.bar(ctx)} ${ctx}% ${t.words.left}`}</Text>}
       </Box>
       {cfg.showChangedRepos && section('session', f.session, t.info, t.words.nothingChanged, sessionList)}
       {cfg.showChangedRepos && section('round', roundTitle, t.accent, isWorking ? f.working : f.idle, roundList)}
@@ -711,7 +710,7 @@ async function refreshStatus($: EngineInterface) {
   const cfg = await read($, configAtom)
   const t = theme(cfg.theme)
   if (cfg.showChangedRepos) {
-    $.ui.status(`${t.label(FLAVOUR[t.name].session)}: ${line(await read($, session), t)}  ${t.label(FLAVOUR[t.name].round)}: ${line(await read($, round), t)}`)
+    $.ui.status(`${plural(fileCount(await read($, session)), 'file')} changed in this chat · ${fileCount(await read($, round))} since your last message`)
   } else {
     const stats = await read($, statsAtom)
     $.ui.status(`${t.label(FLAVOUR[t.name].title)}: ${plural(stats.turns, 'turn')} · ${plural(stats.tools, 'tool call')}`)
@@ -730,7 +729,7 @@ async function report($: EngineInterface) {
   if (usage?.cost !== undefined) out.push(`${t.icons.cost} $${usage.cost.usd.toFixed(2)} this session`)
   for (const l of limitRows(usage, now)) out.push(`${t.icons.usage} ${l.label}: ${t.bar(l.left)} ${l.left}% ${t.words.left}`)
   const ctx = contextLeft(usage)
-  if (ctx !== null) out.push(`${t.icons.context} Context: ${t.bar(ctx)} ${ctx}% ${t.words.left}`)
+  if (ctx !== null) out.push(`${t.icons.context} Chat memory: ${t.bar(ctx)} ${ctx}% ${t.words.left}`)
   if (cfg.showChangedRepos) {
     const repoLines = (list: readonly RepoChange[]) =>
       list.map(r => `  ${t.icons.repo} ${r.name}  ${r.created.length} new · ${r.modified.length} edited · ${r.deleted.length} deleted`)
