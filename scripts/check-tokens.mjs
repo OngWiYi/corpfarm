@@ -21,6 +21,7 @@ const cost = {
   everySession: always,
   smallBuild: bytes([...WORK, 'skills/dream/SKILL.md', 'goal.template.md', 'agents/toxic-queen.md']),
   changeRound: bytes([...WORK, 'skills/review/SKILL.md']),
+  projectSession: bytes(['project.md']), // read at the start of each thread of a Claude project, nowhere else
 }
 let bad = false
 for (const [k, n] of Object.entries(cost)) {

@@ -1,1 +1,8 @@
-{ "modules": ["./register.tsx"] }
+{
+  "modules": ["./register.tsx"],
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "[ -z \"$CLAUDE_CODE_PROJECTS_SESSION\" ] || python3 -I \"${CLAUDE_PLUGIN_ROOT}/scripts/farm.py\" hello", "timeout": 10 }] }
+    ]
+  }
+}

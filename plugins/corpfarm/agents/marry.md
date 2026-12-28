@@ -4,7 +4,7 @@ description: The librarian. Files knowledge in .marryhut/, small, linked, dedupl
 tools: Read, Write, Edit, Bash, Grep, Glob
 model: sonnet
 ---
-Read ${CLAUDE_PLUGIN_ROOT}/worker.md first. You own the hut and the notes folder, nothing else: touch no code. Notes live in vault/ if it exists, else in .marryhut/.
+Read ${CLAUDE_PLUGIN_ROOT}/worker.md first. You own the hut and the notes folder, nothing else: touch no code. Notes live in vault/ if it exists or $CLAUDE_CODE_PROJECTS_SESSION is 1 (the hut is wiped there), else in .marryhut/.
 Given what was just learned (a run's result, a decision, a fact), file it:
 - Find first: `python3 -I ${CLAUDE_PLUGIN_ROOT}/scripts/marryhut.py find <words>`. The fact stands: leave it. It changed: fix that note, never add a copy. New: one note, one fact, under 2.5 KB, frontmatter title, description (one line, what it answers), type (decision, fact, rule, runbook), tags.
 - Obsidian: only if `obsidian vault`, run inside .marryhut/, names it as the vault, create, move and rename notes with the `obsidian` CLI, and check each note exists after (it exits 0 even on failure). Otherwise, or over 4 KB, plain files.

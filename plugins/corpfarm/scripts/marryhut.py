@@ -2,16 +2,18 @@
 """Knowledge base tools for .marryhut/ (plain markdown; Obsidian-friendly when Obsidian is there).
   marryhut.py index        rebuild .marryhut/INDEX.md (the map), print gaps, exit 1 if any
   marryhut.py find <words...>   top 5 notes by title, description, tags, path (cheap: read these, not the folder)
-The hut (.marryhut/) is Marry's own, local only: index adds it to .git/info/exclude and writes the map there. Notes live in vault/ if it exists (committed), else in the hut.
+The hut (.marryhut/) is Marry's own, local only: index adds it to .git/info/exclude and writes the map there. Notes live in vault/ if it exists (committed) or in a Claude project, else in the hut.
 Frontmatter per note: title, description (one line), type, tags (comma list). Notes stay under 2.8 KB.
 Obsidian mode (links as [[name]]) when .marryhut/.obsidian exists or the `obsidian` CLI is on PATH; else relative markdown links."""
-import re, shutil, subprocess, sys
+import os, re, shutil, subprocess, sys
 from pathlib import Path
 
 # The hut is Marry's own folder: local only, never committed. It holds the map (INDEX.md) and her log.md.
 HUT = Path(".marryhut")
 # The notes she keeps: an existing vault/ (a committed knowledge base) wins, else the hut itself.
-ROOT = Path("vault") if Path("vault").is_dir() else HUT
+# In a Claude project each thread gets a fresh machine: only committed notes last, so there it is always vault/.
+PROJECT = os.environ.get("CLAUDE_CODE_PROJECTS_SESSION") == "1"
+ROOT = Path("vault") if PROJECT or Path("vault").is_dir() else HUT
 SKIP = {"goals", "strikes"}  # work files, not knowledge
 MAX = 2800
 EXEMPT = {"INDEX", "status", "log"}  # the map, the history and her filing log

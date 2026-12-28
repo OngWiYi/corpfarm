@@ -29,6 +29,16 @@ Say a word of the title to pick a note (`/corpfarm:megafarm login`), or `dry` to
 - **Marry** the librarian keeps what was learned as small linked notes: in `vault/` if it exists, else in `.marryhut/`, which is hers, local and never committed.
 - The `Megalord` and `KrisJ` output styles give the reports a voice.
 
+## In a Claude project
+
+A project already splits and hands out work, so there the farm starts no bosses. It notices by itself, there is nothing to switch on, and you only talk:
+
+- An idea becomes a goal, and the critic names what is missing before anything is built.
+- After your yes the thread builds it. It is done only when the goal's own checks pass (`farm.py check` runs them).
+- Changes are collected, repeated back and built after your yes.
+- Notes go in `vault/` and are committed, because a thread's machine is wiped afterwards.
+- The panel cannot draw there.
+
 ## The panel
 
 One panel beside the chat, in the PotatoCabbage design: *Sakura* by day, *Neon night* by night, one button to switch.
