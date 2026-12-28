@@ -104,9 +104,9 @@ async function poll($: EngineInterface) {
 }
 
 // The engine runs this inside its own session.start: a plugin may hook that event once.
-export async function start($: EngineInterface, e: any, next: any) {
+export async function start($: EngineInterface, _e: any) {
   await update($, workers, w => w)
-  void pull($)
+  void pull($).catch(() => undefined)
   // Live view: every 1.5 s, but it only works while a run is open.
   $.clock.every(1500, async () => {
     if (isPolling) return
@@ -114,39 +114,44 @@ export async function start($: EngineInterface, e: any, next: any) {
     try {
       await poll($)
       await publish($)
+    } catch {
+      // a failed tick is retried on the next one
     } finally {
       isPolling = false
     }
   })
+}
 
-  return next(e)
+async function track($: EngineInterface, text: string) {
+  void pull($).catch(() => undefined)
+  const m = /^\s*\[farm:([\w-]+) ([\w-]+)\]/.exec(text)
+  if (m) {
+    const at = await $.clock.now()
+    await update($, tag, () => ({ task: m[1], role: m[2], at, isBusy: true }))
+  }
+  void publish($, m || (await read($, tag)) ? true : undefined).catch(() => undefined)
+}
+
+async function remember($: EngineInterface, run: string | undefined) {
+  if (run) await update($, runs, r => (r.includes(run) ? r : [...r, run].slice(-3)))
+  void poll($).catch(() => undefined)
 }
 
 export const register: Register = on => {
   on('turn.complete', async ($, e, next) => {
-    void pull($)
-    if (!(e as { agentId?: string }).agentId) void publish($, false)
+    void pull($).catch(() => undefined)
+    if (!(e as { agentId?: string }).agentId) void publish($, false).catch(() => undefined)
 
     return next(e)
   })
   on('prompt.submit', async ($, e, next) => {
-    void pull($)
-    const m = /^\s*\[farm:([\w-]+) ([\w-]+)\]/.exec(String(e.text ?? ''))
-    if (m) {
-      const at = await $.clock.now()
-      await update($, tag, () => ({ task: m[1], role: m[2], at, isBusy: true }))
-    }
-    void publish($, m || (await read($, tag)) ? true : undefined)
-
+    await track($, String(e.text ?? '')).catch(() => undefined) // bookkeeping only: the prompt still goes through
     return next(e)
-  })
+  }).catch(($, e, next) => next(e))
   // A workflow agent starts: remember its run so the timer can read the journal.
   on('agent.spawn', async ($, e, next) => {
     const out = await next(e)
-    const run = e.workflow?.runId
-    if (run) await update($, runs, r => (r.includes(run) ? r : [...r, run].slice(-3)))
-    void poll($)
-
+    await remember($, e.workflow?.runId).catch(() => undefined) // bookkeeping only: the agent already started
     return out
-  })
+  }).catch(($, e, next) => next(e))
 }

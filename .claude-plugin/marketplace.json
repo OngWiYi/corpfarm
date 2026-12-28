@@ -13,7 +13,7 @@
         "name": "PotatoCabbage",
         "url": "https://github.com/OngWiYi"
       },
-      "version": "0.2.0"
+      "version": "0.2.1"
     },
     {
       "name": "manifestfarm",
@@ -23,7 +23,7 @@
         "name": "PotatoCabbage",
         "url": "https://github.com/OngWiYi"
       },
-      "version": "0.3.4"
+      "version": "0.3.5"
     }
   ],
   "description": "dreamfarm (goal-centric) and manifestfarm (plan-centric) agent farms sharing Marry the librarian and .marryhut/."

@@ -10,13 +10,13 @@ const src = path.join(root, 'ui')
 const PLUGINS = ['dreamfarm', 'manifestfarm']
 const isCheck = process.argv.includes('--check')
 
-// Runtime files only: engine.tsx, themes.json, lib/**. Never ui/test.
+// Runtime files only: engine.tsx, themes.mjs, lib/**. Never ui/test or themes.json (tooling mirror).
 function list(dir, rel = '') {
   const out = []
   for (const d of fs.readdirSync(path.join(dir, rel), { withFileTypes: true })) {
     const r = path.join(rel, d.name)
     if (d.isDirectory()) { if (rel === '' && d.name !== 'lib') continue; out.push(...list(dir, r)) }
-    else if (rel !== '' || d.name === 'engine.tsx' || d.name === 'themes.json') out.push(r)
+    else if (rel !== '' || d.name === 'engine.tsx' || d.name === 'themes.mjs') out.push(r)
   }
   return out.sort()
 }
