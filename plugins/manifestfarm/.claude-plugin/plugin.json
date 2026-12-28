@@ -1,0 +1,18 @@
+{
+  "name": "manifestfarm",
+  "version": "0.3.0",
+  "description": "Write a plan with an owner and a gate for every step, then carry it out in order with the farm's workers. Halts at the first failed gate. Files results with Marry in .marryhut/.",
+  "author": {
+    "name": "PotatoCabbage",
+    "url": "https://github.com/OngWiYi"
+  },
+  "license": "UNLICENSED",
+  "types": "./types/index.d.ts",
+  "keywords": [
+    "agents",
+    "workflow",
+    "plan",
+    "markdown",
+    "knowledge-base"
+  ]
+}

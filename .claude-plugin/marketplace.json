@@ -6,15 +6,25 @@
   },
   "plugins": [
     {
-      "name": "corpfarm",
-      "source": "./plugins/corpfarm",
+      "name": "dreamfarm",
+      "source": "./plugins/dreamfarm",
       "description": "Define a goal, build it: a lead, planners, workers and gates run a plain-markdown agent farm with Marry the librarian and a live HUD. No external services.",
       "author": {
         "name": "PotatoCabbage",
         "url": "https://github.com/OngWiYi"
       },
-      "version": "0.1.6"
+      "version": "0.2.0"
+    },
+    {
+      "name": "manifestfarm",
+      "source": "./plugins/manifestfarm",
+      "description": "Plan-centric twin of dreamfarm: manifest a plan, build it with the farm. Shares Marry and .marryhut/.",
+      "author": {
+        "name": "PotatoCabbage",
+        "url": "https://github.com/OngWiYi"
+      },
+      "version": "0.3.0"
     }
   ],
-  "description": "Define a goal, build it: a lead, planners, workers and gates run a plain-markdown agent farm with Marry the librarian and a live HUD. No external services."
+  "description": "dreamfarm (goal-centric) and manifestfarm (plan-centric) agent farms sharing Marry the librarian and .marryhut/."
 }
