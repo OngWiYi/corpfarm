@@ -10,6 +10,7 @@ export type PaneData = {
   counters: string
   gauges: Gauge[]
   noLimit: boolean
+  onBudget: () => unknown
   repos: RepoRow[] | null
   roundText: string
   view: FarmView | null
@@ -162,7 +163,10 @@ export function cabbagePane(E: any, t: Theme, p: PaneData) {
             <Box key="no-limit" flexDirection="column">
               <Text color={d.ink} weight="bold">Organization limit</Text>
               <Text color={d.inkMuted} size="footnote">Claude Code does not share it with plugins on this account.</Text>
-              <Link href="https://claude.ai/settings/usage">See your usage in Claude</Link>
+              <Box gap={1} flexWrap="wrap" alignItems="center">
+                <Button key="set-own-budget" onPress={p.onBudget}>Set a monthly budget</Button>
+                <Link href="https://claude.ai/settings/usage">See your usage in Claude</Link>
+              </Box>
             </Box>
           ),
           <Text key="counters" color={d.inkMuted}>{p.counters}</Text>,

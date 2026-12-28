@@ -1,6 +1,6 @@
 {
   "name": "corpfarm",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Shape a goal or a plan, let the farm build it, then just talk: every change goes back through the farm. With Marry the librarian and a live panel. Plain markdown, no external services.",
   "author": {
     "name": "PotatoCabbage",
@@ -65,6 +65,14 @@
       "title": "Show changed repos",
       "description": "List the repos (inside this session's folder) that Claude changed",
       "default": true
+    },
+    "monthlyBudget": {
+      "type": "number",
+      "title": "Monthly budget (USD)",
+      "description": "Your own monthly limit in dollars, for accounts whose limit Claude Code does not share. The panel counts this computer's spending against it, as an estimate. 0 for none",
+      "default": 0,
+      "min": 0,
+      "max": 1000000
     },
     "pipelineUrl": {
       "type": "string",

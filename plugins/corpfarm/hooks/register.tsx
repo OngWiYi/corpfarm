@@ -11,21 +11,26 @@ import {
   LAYOUTS,
   THEMES,
   activeFarm,
+  addSpend,
   applySetting,
+  budgetRow,
   farmLines,
   farmProgress,
   seatText,
   ideEnv,
   locateInstalled,
   mergeConfig,
+  monthOf,
   openCommand,
   resolveIde,
+  setSpent,
   showsBand,
   showsPanel,
   supportedOn,
   theme,
+  validateValue,
 } from './ui-kit/index.mjs'
-import type { FarmView, IdeId, Theme } from './ui-kit/index.mjs'
+import type { FarmView, IdeId, Ledger, Theme } from './ui-kit/index.mjs'
 import { cabbagePane, cabbageRow } from './cabbage'
 import { remember, settle, start, track } from './state'
 
@@ -37,6 +42,7 @@ const round = atom({ plugin: 'corpfarm', key: 'round' } as const, [])
 const session = atom({ plugin: 'corpfarm', key: 'session' } as const, [])
 const statsAtom = atom({ plugin: 'corpfarm', key: 'stats' } as const, { turns: 0, tools: 0, startedAt: 0 })
 const note = atom({ plugin: 'corpfarm', key: 'note' } as const, null)
+const monthAtom = atom({ plugin: 'corpfarm', key: 'month' } as const, { month: '', total: 0 })
 const configAtom = atom({ plugin: 'corpfarm', key: 'config' } as const, { ...DEFAULTS })
 const hostAtom = atom({ plugin: 'corpfarm', key: 'host' } as const, null)
 const dirsAtom = atom({ plugin: 'corpfarm', key: 'dirs' } as const, [])
@@ -412,7 +418,7 @@ export const pipelineHref = (template: string, repo: string) =>
 
 type Usage = Awaited<ReturnType<EngineInterface['session']['usage']>>
 
-const NO_LIMIT = 'Organization limit: Claude Code does not share it with plugins on this account. See Settings, Usage in Claude.'
+const NO_LIMIT = 'Organization limit: Claude Code does not share it with plugins on this account. Set your own: /farm-settings monthlyBudget 100'
 
 function limitRows(usage: Usage | null, now: number) {
   return (usage?.rateLimits ?? []).map(l => {
@@ -430,6 +436,43 @@ function limitRows(usage: Usage | null, now: number) {
             : ` · resets in ${mins}m`
     return { key: l.kind, label, left, reset }
   })
+}
+
+/** Claude Code's limits, then the user's own monthly budget unless Claude Code gave the organization's. */
+async function allLimits($: EngineInterface, usage: Usage | null, now: number) {
+  const rows = limitRows(usage, now)
+  const spend = await read($, monthAtom)
+  const own = budgetRow((await read($, configAtom)).monthlyBudget ?? 0, spend.month === monthOf(now) ? spend.total : 0)
+  if (own === null || rows.some(r => r.key === 'spend_limit')) return rows
+  return [...rows, { key: 'budget', label: 'Monthly budget', left: own.left, reset: ` · ${own.note}` }]
+}
+
+/** Writes the month's ledger, which every chat on this computer shares, and shows its total here. */
+async function writeSpend($: EngineInterface, change: (raw: unknown, now: number) => Ledger) {
+  const now = await $.clock.now()
+  for (let i = 0; i < 5; i++) {
+    const held = await $.store.get('spend', { isVersioned: true })
+    const next = change(held.value, now)
+    if ((await $.store.set('spend', next, { ifVersion: held.version })).isSet) {
+      await update($, monthAtom, () => ({ month: next.month, total: next.total }))
+      return
+    }
+  }
+}
+
+async function countSpend($: EngineInterface) {
+  const usage = await $.session.usage()
+  if (usage.cost === undefined) return
+  const chat = { id: await $.session.id(), usd: usage.cost.usd, startedAt: usage.startedAt }
+  await writeSpend($, (raw, now) => addSpend(raw, { ...chat, now }))
+}
+
+/** `monthSpent`: the user corrects the running total, for example from Claude's usage page. */
+async function saveSpent($: EngineInterface, value: string): Promise<{ ok: boolean; text: string }> {
+  const usd = value.trim() === '' ? undefined : validateValue('monthlyBudget', value)
+  if (typeof usd !== 'number') return { ok: false, text: `invalid monthSpent "${value}"; use dollars, like 42.50` }
+  await writeSpend($, (raw, now) => setSpent(raw, usd, now))
+  return { ok: true, text: `spent this month = $${usd.toFixed(2)}, counting on from there` }
 }
 
 const contextLeft = (usage: Usage | null) =>
@@ -479,7 +522,7 @@ async function draw($: EngineInterface, e: DrawEvent, isWorking: boolean) {
   const f = FLAVOUR[t.name]
   const { Box, Text, Button, Link } = $.ui.resolve(e)
   const minutes = stats.startedAt === 0 ? 0 : Math.round((now - stats.startedAt) / 60000)
-  const limits = limitRows(usage, now)
+  const limits = await allLimits($, usage, now)
   const ctx = contextLeft(usage)
   const ic = t.icons
   const isClean = t.name === 'clean'
@@ -553,7 +596,7 @@ async function draw($: EngineInterface, e: DrawEvent, isWorking: boolean) {
   if (t.design) {
     const gauges = [
       { key: 'context', label: 'Chat memory', left: ctx, note: ctx === null ? 'shows after the first reply' : 'room left before this chat is full' },
-      ...limits.map(l => ({ key: l.key, label: l.label, left: l.left, note: `${l.key === 'spend_limit' ? 'what you can still spend' : 'how much Claude you can still use'}${l.reset.replace(/^ · /, ', ')}` })),
+      ...limits.map(l => ({ key: l.key, label: l.label, left: l.left, note: l.key === 'budget' ? l.reset.replace(/^ · /, '') : `${l.key === 'spend_limit' ? 'what you can still spend' : 'how much Claude you can still use'}${l.reset.replace(/^ · /, ', ')}` })),
     ]
     const files = (r: RepoChange) => [...r.created.map(f => `new: ${f}`), ...r.modified.map(f => `edited: ${f}`), ...r.deleted.map(f => `deleted: ${f}`)]
     return cabbagePane($.ui.resolve(e), t, {
@@ -562,6 +605,7 @@ async function draw($: EngineInterface, e: DrawEvent, isWorking: boolean) {
       gauges,
       // Claude Code gives a plugin the organization's limit only behind a Claude apps gateway: say so, never a blank bar.
       noLimit: ctx !== null && limits.length === 0,
+      onBudget: () => $.ui.open({ id: SETTINGS_PANE, title: 'Pulse settings' }),
       repos: cfg.showChangedRepos
         ? sessionList.map(r => ({ key: r.root, name: r.name, files: files(r), href: pipelineHref(cfg.pipelineUrl, r.name), onOpen: () => openRepo($, r) }))
         : null,
@@ -675,6 +719,25 @@ async function drawSettings($: EngineInterface, e: DrawEvent) {
         value={cfg.pipelineUrl}
         onSubmit={v => void save('pipelineUrl', v)}
       />
+      <Input
+        key="set-budget"
+        label="Monthly budget in dollars"
+        placeholder="100 (empty = none)"
+        value={cfg.monthlyBudget ? String(cfg.monthlyBudget) : ''}
+        onSubmit={v => void save('monthlyBudget', v)}
+      />
+      {cfg.monthlyBudget > 0 && (
+        <Input
+          key="set-spent"
+          label="Spent so far this month"
+          placeholder="copy it from Claude's usage page to be exact"
+          value=""
+          onSubmit={async v => {
+            const res = await saveSpent($, v)
+            await update($, note, () => `${res.ok ? t.icons.done : t.icons.blocked} ${res.text}`)
+          }}
+        />
+      )}
       {message !== null && <Text color={t.info}>{message}</Text>}
     </Box>
   )
@@ -738,7 +801,8 @@ async function report($: EngineInterface) {
   const minutes = stats.startedAt === 0 ? 0 : Math.round((now - stats.startedAt) / 60000)
   const out = [`${t.label(f.title)}: ${plural(stats.turns, 'turn')} · ${plural(stats.tools, 'tool call')} · ${minutes}m`]
   if (usage?.cost !== undefined) out.push(`${t.icons.cost} $${usage.cost.usd.toFixed(2)} this session`)
-  for (const l of limitRows(usage, now)) out.push(`${t.icons.usage} ${l.label}: ${t.bar(l.left)} ${l.left}% ${t.words.left}`)
+  const limits = await allLimits($, usage, now)
+  for (const l of limits) out.push(`${t.icons.usage} ${l.label}: ${t.bar(l.left)} ${l.left}% ${t.words.left}${l.key === 'budget' ? l.reset : ''}`)
   const ctx = contextLeft(usage)
   if (ctx !== null) out.push(`${t.icons.context} Chat memory: ${t.bar(ctx)} ${ctx}% ${t.words.left}`)
   if (cfg.showChangedRepos) {
@@ -748,7 +812,7 @@ async function report($: EngineInterface) {
     const r = await read($, round)
     out.push('', `${t.label(f.session)}: ${line(s, t)}`, ...repoLines(s), `${t.label(f.round)}: ${line(r, t)}`, ...repoLines(r))
   }
-  if (ctx !== null && (usage?.rateLimits ?? []).length === 0) out.push(NO_LIMIT)
+  if (ctx !== null && limits.length === 0) out.push(NO_LIMIT)
   const lines = farmLines(await farmView($), t)
   if (lines.length > 0) out.unshift(...lines, '')
   return out.join('\n')
@@ -761,6 +825,7 @@ function settingsText(cfg: PulseConfig, host: PulseHost) {
     `ide: ${cfg.ide}   (${ideChoices(host).join(' | ')})`,
     `showChangedRepos: ${cfg.showChangedRepos}`,
     `pipelineUrl: ${cfg.pipelineUrl === '' ? '(none)' : cfg.pipelineUrl}`,
+    `monthlyBudget: ${cfg.monthlyBudget > 0 ? `$${cfg.monthlyBudget}` : '(none)'}   (monthSpent <dollars> corrects what was spent so far)`,
     `Change one with /farm-settings <key> <value>, e.g. /farm-settings theme neon`,
   ].join('\n')
 }
@@ -788,7 +853,7 @@ async function settingsCommand($: EngineInterface, args: string) {
   if (value === '' && !/^pipelineurl$/i.test(m[1] ?? '')) {
     return { text: `Give a value: /farm-settings ${m[1]} <value>\n\n${settingsText(cfg, host)}` }
   }
-  const res = await saveSetting($, m[1] ?? '', value)
+  const res = /^monthspent$/i.test(m[1] ?? '') ? await saveSpent($, value) : await saveSetting($, m[1] ?? '', value)
   await update($, note, () => null)
   return { text: res.ok ? `Saved: ${res.text}` : `Not saved: ${res.text}` }
 }
@@ -842,6 +907,7 @@ export const register: Register = (on, options) => {
     }
     await update($, hostAtom, () => null) // re-detect: IDEs may have been installed since
     await reloadConfig($)
+    await countSpend($).catch(() => undefined)
     await start($).catch(() => undefined)
     await scanGit($).catch(() => undefined) // baseline: what is already dirty is not this session's
     return next(e)
@@ -863,6 +929,7 @@ export const register: Register = (on, options) => {
 
   on('session.measure', async ($, e, next) => {
     await update($, statsAtom, s => ({ ...s })) // usage moved: redraw the readers
+    if (e.changed.includes('cost')) await countSpend($).catch(() => undefined)
     return next(e)
   })
 

@@ -5,10 +5,10 @@ import {
 } from '../../plugins/corpfarm/hooks/ui-kit/index.mjs'
 
 test('defaults are the documented ones', () => {
-  assert.deepEqual({ ...DEFAULTS }, { theme: 'sakura', layout: 'both', ide: 'auto', showChangedRepos: true, pipelineUrl: '' })
+  assert.deepEqual({ ...DEFAULTS }, { theme: 'sakura', layout: 'both', ide: 'auto', showChangedRepos: true, pipelineUrl: '', monthlyBudget: 0 })
   assert.ok(Object.isFrozen(DEFAULTS))
   assert.equal(CONFIG_FILE_REL, '.claude/corpfarm/config.json')
-  assert.deepEqual([...CONFIG_KEYS], ['theme', 'layout', 'ide', 'showChangedRepos', 'pipelineUrl'])
+  assert.deepEqual([...CONFIG_KEYS], ['theme', 'layout', 'ide', 'showChangedRepos', 'pipelineUrl', 'monthlyBudget'])
   assert.deepEqual([...IDE_CHOICES], ['auto', 'webstorm', 'intellij', 'vscode', 'cursor', 'claude', 'notepadpp'])
 })
 
