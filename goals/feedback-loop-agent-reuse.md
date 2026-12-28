@@ -1,6 +1,6 @@
 ---
 title: "Feedback loop that reuses level 2 and level 3 agent roles"
-status: ready
+status: built
 mode: farm
 ---
 
