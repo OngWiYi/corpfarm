@@ -5,18 +5,12 @@ import type { EngineInterface, PluginOptions, Register } from 'claude-code'
 
 import type { PulseConfig, PulseHost, RepoChange } from '../types'
 import {
-  CONFIG_FILE_REL,
   DEFAULTS,
   IDES,
-  LAYOUTS,
-  THEMES,
   activeFarm,
   addSpend,
-  applySetting,
   budgetRow,
   farmLines,
-  farmProgress,
-  seatText,
   ideEnv,
   locateInstalled,
   mergeConfig,
@@ -35,7 +29,6 @@ import { cabbagePane, cabbageRow } from './cabbage'
 import { remember, settle, start, track } from './state'
 
 const PANE = 'corpfarm'
-const SETTINGS_PANE = 'corpfarm-config'
 const REPO_PANE = 'corpfarm-repo'
 
 const round = atom({ plugin: 'corpfarm', key: 'round' } as const, [])
@@ -133,35 +126,10 @@ async function ensureHost($: EngineInterface): Promise<PulseHost> {
   return host
 }
 
-const overridePath = (home: string) => `${home.replace(/\/$/, '')}/${CONFIG_FILE_REL}`
-
-async function readOverride($: EngineInterface, home: string): Promise<Record<string, unknown> | null> {
-  if (home === '') return null
-  try {
-    const raw: unknown = JSON.parse(String(await $.fs.read(overridePath(home))))
-    return raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : null
-  } catch {
-    return null
-  }
-}
-
-/** What a farmpulse user chose at install: that plugin is part of this one now. */
-async function farmpulseOptions($: EngineInterface, home: string): Promise<Record<string, unknown> | null> {
-  try {
-    const s = JSON.parse(String(await $.fs.read(`${home.replace(/\/$/, '')}/.claude/settings.json`)))
-    return s.pluginConfigs?.['farmpulse@corpfarm']?.options ?? null
-  } catch {
-    return null
-  }
-}
-
-/** The options that differ from their default: an untouched one must not hide an older choice. */
-const chosen = (o: PluginOptions) => Object.fromEntries(Object.entries(o).filter(([k, v]) => v !== DEFAULTS[k as keyof typeof DEFAULTS]))
-
-/** Effective config = defaults ← farmpulse's old options ← userConfig ← ~/.claude/corpfarm/config.json. */
+/** The plugin's own settings are the only settings; an unset or bad one is the default. */
 async function reloadConfig($: EngineInterface): Promise<PulseConfig> {
-  const host = await ensureHost($)
-  const cfg = mergeConfig(DEFAULTS, await farmpulseOptions($, host.home), chosen(userOptions), await readOverride($, host.home)) as PulseConfig
+  await ensureHost($)
+  const cfg = mergeConfig(DEFAULTS, userOptions) as PulseConfig
   await update($, configAtom, () => cfg)
   await applyLayout($, cfg)
   await refreshStatus($)
@@ -177,38 +145,7 @@ async function applyLayout($: EngineInterface, cfg: PulseConfig) {
   if (panes.some(p => p.id === PANE)) await $.ui.close({ id: PANE }).catch(() => null)
 }
 
-/** The IDE choices this machine offers: auto, the installed IDEs, and claude. */
-function ideChoices(host: PulseHost): Array<IdeId | 'auto'> {
-  const ids = host.installed.filter(id => id !== 'claude') as IdeId[]
-  return ['auto', ...ids, 'claude']
-}
-
-const ideLabel = (id: string) =>
-  id === 'auto' ? 'Auto (first installed)' : (IDES.find(s => s.id === id)?.label ?? id)
-
-/** Saves one setting to the override file (other keys are kept). */
-async function saveSetting($: EngineInterface, key: string, value: unknown): Promise<{ ok: boolean; text: string }> {
-  const host = await ensureHost($)
-  const raw = (await readOverride($, host.home)) ?? {}
-  let v = value
-  if (typeof v === 'string') {
-    v = v.trim().replace(/^(["'])(.*)\1$/, '$2')
-    if (/^pipelineurl$/i.test(key) && /^(none|off|-)$/i.test(String(v))) v = ''
-  }
-  const res = applySetting(raw as Partial<PulseConfig>, key, v)
-  if (!res.ok) return { ok: false, text: res.error }
-  const val = res.config[res.key]
-  if (res.key === 'ide' && !ideChoices(host).includes(val as IdeId)) {
-    return {
-      ok: false,
-      text: `${String(val)} is not installed on this machine; use one of: ${ideChoices(host).join(', ')}`,
-    }
-  }
-  if (host.home === '') return { ok: false, text: 'no home folder found, so the settings file cannot be written' }
-  await $.fs.write(overridePath(host.home), `${JSON.stringify({ ...raw, [res.key]: val }, null, 2)}\n`)
-  await reloadConfig($)
-  return { ok: true, text: `${res.key} = ${JSON.stringify(val)} (saved to ~/${CONFIG_FILE_REL})` }
-}
+const ideLabel = (id: string) => IDES.find(x => x.id === id)?.label ?? id
 
 // ---------------------------------------------------------------- recording
 
@@ -406,7 +343,7 @@ const FLAVOUR: Record<PulseConfig['theme'], { title: string; round: string; sess
 }
 
 /** Neon glows on a dark field; the others keep the surface's own background. */
-const backdrop = (t: Theme) => (t.name === 'neon' ? { backgroundColor: '#0b0016' } : t.design ? { backgroundColor: t.design.bg } : {})
+const backdrop = (t: Theme) => ({ backgroundColor: t.design.bg })
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 const fileCount = (list: readonly RepoChange[]) =>
@@ -418,7 +355,7 @@ export const pipelineHref = (template: string, repo: string) =>
 
 type Usage = Awaited<ReturnType<EngineInterface['session']['usage']>>
 
-const NO_LIMIT = 'Organization limit: Claude Code does not share it with plugins on this account. Set your own: /farm-settings monthlyBudget 100'
+const NO_LIMIT = 'Organization limit: Claude Code does not share it with plugins on this account. Set your own: Monthly budget in the plugin settings'
 
 function limitRows(usage: Usage | null, now: number) {
   return (usage?.rateLimits ?? []).map(l => {
@@ -467,10 +404,10 @@ async function countSpend($: EngineInterface) {
   await writeSpend($, (raw, now) => addSpend(raw, { ...chat, now }))
 }
 
-/** `monthSpent`: the user corrects the running total, for example from Claude's usage page. */
+/** The user corrects the running total, for example from Claude's usage page. */
 async function saveSpent($: EngineInterface, value: string): Promise<{ ok: boolean; text: string }> {
   const usd = value.trim() === '' ? undefined : validateValue('monthlyBudget', value)
-  if (typeof usd !== 'number') return { ok: false, text: `invalid monthSpent "${value}"; use dollars, like 42.50` }
+  if (typeof usd !== 'number') return { ok: false, text: `"${value}" is not an amount; use dollars, like 42.50` }
   await writeSpend($, (raw, now) => setSpent(raw, usd, now))
   return { ok: true, text: `spent this month = $${usd.toFixed(2)}, counting on from there` }
 }
@@ -491,20 +428,10 @@ async function farmView($: EngineInterface): Promise<FarmView | null> {
 async function drawBand($: EngineInterface, e: DrawEvent) {
   await read($, statsAtom) // session.measure rewrites it, so the row redraws as the figures move
   const usage = await $.session.usage().catch(() => null)
-  const { Text } = $.ui.resolve(e)
   const ctx = contextLeft(usage)
   const t = theme((await read($, configAtom)).theme)
-  if (t.design) {
-    const columns = (e as { props?: { bodyColumns?: number } }).props?.bodyColumns ?? 80
-    return cabbageRow($.ui.resolve(e), t, { left: ctx, spent: usage?.cost === undefined ? null : `$${usage.cost.usd.toFixed(2)}`, columns })
-  }
-  const parts = [ctx === null ? 'context shows after the first reply' : `${ctx}% context left`, usage?.cost === undefined ? '' : `$${usage.cost.usd.toFixed(2)} spent`].filter(Boolean)
-  const isLow = ctx !== null && ctx <= 20
-  return (
-    <Text key="corpfarm-band" dimColor={!isLow} color={isLow ? 'red' : undefined} wrap="truncate-end">
-      {` ${parts.join(' · ')}`}
-    </Text>
-  )
+  const columns = (e as { props?: { bodyColumns?: number } }).props?.bodyColumns ?? 80
+  return cabbageRow($.ui.resolve(e), t, { left: ctx, spent: usage?.cost === undefined ? null : `$${usage.cost.usd.toFixed(2)}`, columns })
 }
 
 /** A button of the panel speaks for the user: the review skill takes it from there. */
@@ -520,227 +447,41 @@ async function draw($: EngineInterface, e: DrawEvent, isWorking: boolean) {
   const usage = await $.session.usage().catch(() => null)
   const t = theme(cfg.theme)
   const f = FLAVOUR[t.name]
-  const { Box, Text, Button, Link } = $.ui.resolve(e)
   const minutes = stats.startedAt === 0 ? 0 : Math.round((now - stats.startedAt) / 60000)
   const limits = await allLimits($, usage, now)
   const ctx = contextLeft(usage)
-  const ic = t.icons
-  const isClean = t.name === 'clean'
   const roundList = cfg.showChangedRepos ? await read($, round) : []
   const sessionList = cfg.showChangedRepos ? await read($, session) : []
 
 
-  const repoRow = (id: string, r: RepoChange) => {
-    const href = pipelineHref(cfg.pipelineUrl, r.name)
-    return (
-      <Box key={`${id}-${r.root}`} gap={2} paddingLeft={2} flexWrap="wrap">
-        <Button key={`${id}-open-${r.root}`} onPress={() => openRepo($, r)}>
-          {gl(ic.repo, r.name)}
-        </Button>
-        {r.created.length > 0 && <Text color={t.ok} bold>{gl(ic.new, r.created.length, 'new')}</Text>}
-        {r.modified.length > 0 && <Text color={t.warn} bold>{gl(ic.edit, r.modified.length, 'edited')}</Text>}
-        {r.deleted.length > 0 && <Text color={t.bad} bold>{gl(ic.del, r.deleted.length, 'deleted')}</Text>}
-        {href !== null && <Link href={href}>{gl(ic.pipeline, t.label('Pipeline'))}</Link>}
-      </Box>
-    )
-  }
-
-  const section = (id: string, title: string, color: string, empty: string, list: readonly RepoChange[]) => (
-    <Box key={id} flexDirection="column">
-      {!isClean && (
-        <Text bold color={color}>
-          {t.label(title)}
-          <Text color={t.muted}>{list.length === 0 ? '' : `  ${summary(list)}`}</Text>
-        </Text>
-      )}
-      {isClean && list.length > 0 && <Text color={t.muted}>{summary(list)}</Text>}
-      {list.length === 0 && <Text color={t.muted}>{`${isClean ? '' : '   '}${empty}`}</Text>}
-      {list.map(r => repoRow(id, r))}
-    </Box>
-  )
-
   const view = await farmView($)
-  const farmBlock = view !== null && (
-    <Box key="farm" flexDirection="column">
-      <Text bold color={t.accent}>{`${view.title} · ${view.badge}`}</Text>
-      {view.total > 0 && <Text color={t.info}>{`${view.unit === 'step' ? `${t.bar((view.done / view.total) * 100)} ` : ''}${farmProgress(view)} · ${view.time}`}</Text>}
-      {view.stages.length > 0 && <Text color={t.muted}>{view.stages.map(s => `${ic[s.state]} ${s.name}`).join('  ')}</Text>}
-      {view.rows.map((r, i) => (
-        <Text key={`farm-${i}`} color={r.tone === 'ink' ? undefined : t[r.tone]}>
-          {r.text}
-        </Text>
-      ))}
-      {view.levels.map(l => (
-        <Box key={l.name} flexDirection="column">
-          <Text bold>{l.name}</Text>
-          {l.seats.map((s, i) => (
-            <Text key={`${s.name}-${i}`} color={s.state === 'run' ? t.warn : s.state === 'fail' ? t.bad : s.state === 'stop' ? t.muted : t.ok}>
-              {`${ic[({ run: 'running', done: 'passed', fail: 'failed', stop: 'idle' } as const)[s.state]]} ${seatText(s)} ${s.time}`}
-            </Text>
-          ))}
-          {l.resting.length > 0 && <Text color={t.muted}>{`resting: ${l.resting.join(', ')}`}</Text>}
-        </Box>
-      ))}
-      <Text color={t.muted}>{view.ask}</Text>
-      {view.actions.map(a => (
-        <Button key={a.key} variant="primary" onPress={() => sayFor($, a.text)}>
-          {a.label}
-        </Button>
-      ))}
-    </Box>
-  )
-  const costText = usage?.cost === undefined ? null : gl(ic.cost, `$${usage.cost.usd.toFixed(2)}`)
-  const counters = [gl(ic.turns, plural(stats.turns, 'turn')), gl(ic.tools, plural(stats.tools, 'tool call')), gl(ic.time, `${minutes}m`)].join(' · ')
-  const roundTitle = isWorking ? `${f.round} (${f.working})` : f.round
-
-  if (t.design) {
-    const gauges = [
-      { key: 'context', label: 'Chat memory', left: ctx, note: ctx === null ? 'shows after the first reply' : 'room left before this chat is full' },
-      ...limits.map(l => ({ key: l.key, label: l.label, left: l.left, note: l.key === 'budget' ? l.reset.replace(/^ · /, '') : `${l.key === 'spend_limit' ? 'what you can still spend' : 'how much Claude you can still use'}${l.reset.replace(/^ · /, ', ')}` })),
-    ]
-    const files = (r: RepoChange) => [...r.created.map(f => `new: ${f}`), ...r.modified.map(f => `edited: ${f}`), ...r.deleted.map(f => `deleted: ${f}`)]
-    return cabbagePane($.ui.resolve(e), t, {
-      title: f.title,
-      counters: [usage?.cost === undefined ? '' : `$${usage.cost.usd.toFixed(2)} spent`, `${plural(stats.turns, 'message')} from you`, `${plural(stats.tools, 'action')} by Claude`, `${minutes} min`].filter(Boolean).join(' · '),
-      gauges,
-      // Claude Code gives a plugin the organization's limit only behind a Claude apps gateway: say so, never a blank bar.
-      noLimit: ctx !== null && limits.length === 0,
-      onBudget: () => $.ui.open({ id: SETTINGS_PANE, title: 'Pulse settings' }),
-      repos: cfg.showChangedRepos
-        ? sessionList.map(r => ({ key: r.root, name: r.name, files: files(r), href: pipelineHref(cfg.pipelineUrl, r.name), onOpen: () => openRepo($, r) }))
-        : null,
-      roundText: `Since your last message: ${plural(fileCount(roundList), 'file')}`,
-      view,
-      message,
-      columns: (e as { props?: { bodyColumns?: number } }).props?.bodyColumns ?? 40,
-      onTheme: () => saveSetting($, 'theme', t.name === 'night' ? 'sakura' : 'night'),
-      onSay: text => sayFor($, text),
-    })
-  }
-
-  if (isClean) {
-    const width = Math.max(10, ((e as { props?: { bodyColumns?: number } }).props?.bodyColumns ?? 40) - 2)
-    const rule = (k: string) => <Text key={k} color={t.muted}>{'─'.repeat(width)}</Text>
-    return (
-      <Box flexDirection="column" paddingX={1} {...backdrop(t)}>
-        {farmBlock}
-        {view !== null && rule('rule-farm')}
-        <Box flexDirection="column">
-          <Text color={t.info}>{counters}</Text>
-          {costText !== null && <Text color={t.muted}>{`${costText} this session`}</Text>}
-          {limits.map(l => (
-            <Text key={l.key} color={t.tone(l.left)}>
-              {gl(ic.usage, l.label, t.bar(l.left), `${l.left}%`, t.words.left)}
-              <Text color={t.muted}>{l.reset}</Text>
-            </Text>
-          ))}
-          {ctx !== null && <Text color={t.tone(ctx)}>{gl(ic.context, 'Chat memory', t.bar(ctx), `${ctx}%`, t.words.left)}</Text>}
-          {ctx !== null && limits.length === 0 && <Text color={t.muted}>{NO_LIMIT}</Text>}
-        </Box>
-        {cfg.showChangedRepos && rule('rule-session')}
-        {cfg.showChangedRepos && section('session', f.session, t.info, t.words.nothingChanged, sessionList)}
-        {cfg.showChangedRepos && rule('rule-round')}
-        {cfg.showChangedRepos && section('round', roundTitle, t.accent, isWorking ? f.working : f.idle, roundList)}
-        {message !== null && rule('rule-note')}
-        {message !== null && <Text color={t.info}>{message}</Text>}
-      </Box>
-    )
-  }
-
-  return (
-    <Box flexDirection="column" gap={1} paddingX={1} {...backdrop(t)}>
-      {farmBlock}
-      <Box flexDirection="column">
-        <Text bold color={t.accent}>
-          {t.label(f.title)}
-        </Text>
-        <Text color={t.info}>{counters}</Text>
-        {costText !== null && <Text color={t.muted}>{`${costText} this session`}</Text>}
-        {limits.map(l => (
-          <Text color={t.tone(l.left)}>
-            {`${ic.usage} ${l.label} ${t.bar(l.left)} ${l.left}% ${t.words.left}`}
-            <Text color={t.muted}>{l.reset}</Text>
-          </Text>
-        ))}
-        {ctx !== null && <Text color={t.tone(ctx)}>{`${ic.context} Chat memory ${t.bar(ctx)} ${ctx}% ${t.words.left}`}</Text>}
-        {ctx !== null && limits.length === 0 && <Text color={t.muted}>{NO_LIMIT}</Text>}
-      </Box>
-      {cfg.showChangedRepos && section('session', f.session, t.info, t.words.nothingChanged, sessionList)}
-      {cfg.showChangedRepos && section('round', roundTitle, t.accent, isWorking ? f.working : f.idle, roundList)}
-      {message !== null && <Text color={t.info}>{message}</Text>}
-    </Box>
-  )
-}
-
-async function drawSettings($: EngineInterface, e: DrawEvent) {
-  const cfg = await read($, configAtom)
-  const host = await ensureHost($)
-  const message = await read($, note)
-  const t = theme(cfg.theme)
-  const { Box, Text, Button, Select, Input } = $.ui.resolve(e)
-  const save = async (key: string, value: unknown) => {
-    const res = await saveSetting($, key, value)
-    await update($, note, () => `${res.ok ? t.icons.done : t.icons.blocked} ${res.text}`)
-  }
-  return (
-    <Box flexDirection="column" gap={1} paddingX={1} {...backdrop(t)}>
-      <Text bold color={t.accent}>
-        {t.label('Pulse settings')}
-      </Text>
-      <Text color={t.muted}>{`Saved to ~/${CONFIG_FILE_REL}.`}</Text>
-      <Select
-        key="set-theme"
-        label="Theme"
-        options={THEMES.map(v => ({ value: v }))}
-        value={cfg.theme}
-        onSelect={v => void save('theme', v)}
-      />
-      <Select
-        key="set-layout"
-        label="Layout"
-        options={LAYOUTS.map(v => ({ value: v, label: v === 'panel' ? 'panel (side pane)' : v === 'band' ? 'band (above the prompt)' : 'both' }))}
-        value={cfg.layout}
-        onSelect={v => void save('layout', v)}
-      />
-      <Select
-        key="set-ide"
-        label="IDE"
-        options={ideChoices(host).map(v => ({ value: v, label: ideLabel(v) }))}
-        value={ideChoices(host).includes(cfg.ide) ? cfg.ide : 'auto'}
-        onSelect={v => void save('ide', v)}
-      />
-      <Button key="set-repos" onPress={() => save('showChangedRepos', !cfg.showChangedRepos)}>
-        {`Changed repos: ${cfg.showChangedRepos ? 'on' : 'off'}`}
-      </Button>
-      <Input
-        key="set-pipeline"
-        label="Pipeline URL"
-        placeholder="https://ci.example.com/job/{repo}/ (empty = none)"
-        value={cfg.pipelineUrl}
-        onSubmit={v => void save('pipelineUrl', v)}
-      />
-      <Input
-        key="set-budget"
-        label="Monthly budget in dollars"
-        placeholder="100 (empty = none)"
-        value={cfg.monthlyBudget ? String(cfg.monthlyBudget) : ''}
-        onSubmit={v => void save('monthlyBudget', v)}
-      />
-      {cfg.monthlyBudget > 0 && (
-        <Input
-          key="set-spent"
-          label="Spent so far this month"
-          placeholder="copy it from Claude's usage page to be exact"
-          value=""
-          onSubmit={async v => {
-            const res = await saveSpent($, v)
-            await update($, note, () => `${res.ok ? t.icons.done : t.icons.blocked} ${res.text}`)
-          }}
-        />
-      )}
-      {message !== null && <Text color={t.info}>{message}</Text>}
-    </Box>
-  )
+  const gauges = [
+    { key: 'context', label: 'Chat memory', left: ctx, note: ctx === null ? 'shows after the first reply' : 'room left before this chat is full' },
+    ...limits.map(l => ({ key: l.key, label: l.label, left: l.left, note: l.key === 'budget' ? l.reset.replace(/^ · /, '') : `${l.key === 'spend_limit' ? 'what you can still spend' : 'how much Claude you can still use'}${l.reset.replace(/^ · /, ', ')}` })),
+  ]
+  const files = (r: RepoChange) => [...r.created.map(f => `new: ${f}`), ...r.modified.map(f => `edited: ${f}`), ...r.deleted.map(f => `deleted: ${f}`)]
+  return cabbagePane($.ui.resolve(e), t, {
+    title: f.title,
+    spent: usage?.cost === undefined ? null : `$${usage.cost.usd.toFixed(2)}`,
+    extras: [],
+    hasPlayers: false,
+    counters: [usage?.cost === undefined ? '' : `$${usage.cost.usd.toFixed(2)} spent`, `${plural(stats.turns, 'message')} from you`, `${plural(stats.tools, 'action')} by Claude`, `${minutes} min`].filter(Boolean).join(' · '),
+    gauges,
+    // Claude Code gives a plugin the organization's limit only behind a Claude apps gateway: say so, never a blank bar.
+    noLimit: ctx !== null && limits.length === 0,
+          onSpent: cfg.monthlyBudget > 0 ? async (v: string) => {
+        const res = await saveSpent($, v)
+        await update($, note, () => `${res.ok ? t.icons.done : t.icons.blocked} ${res.text}`)
+      } : null,
+    repos: cfg.showChangedRepos
+      ? sessionList.map(r => ({ key: r.root, name: r.name, files: files(r), href: pipelineHref(cfg.pipelineUrl, r.name), onOpen: () => openRepo($, r) }))
+      : null,
+    roundText: `Since your last message: ${plural(fileCount(roundList), 'file')}`,
+    view,
+    message,
+    columns: (e as { props?: { bodyColumns?: number } }).props?.bodyColumns ?? 40,
+    onSay: text => sayFor($, text),
+  })
 }
 
 async function drawRepo($: EngineInterface, e: DrawEvent) {
@@ -750,7 +491,7 @@ async function drawRepo($: EngineInterface, e: DrawEvent) {
   if (repo === null) {
     return (
       <Box paddingX={1}>
-        <Text color={t.muted}>No repo picked.</Text>
+        <Text color={t.design.inkMuted}>No repo picked.</Text>
       </Box>
     )
   }
@@ -761,8 +502,8 @@ async function drawRepo($: EngineInterface, e: DrawEvent) {
   ]
   return (
     <Box flexDirection="column" paddingX={1} {...backdrop(t)}>
-      <Text bold color={t.accent}>{`${t.icons.repo} ${t.label(repo.name)}`}</Text>
-      <Text color={t.muted}>{repo.root}</Text>
+      <Text bold color={t.design.ink}>{`${t.icons.repo} ${t.label(repo.name)}`}</Text>
+      <Text color={t.design.inkMuted}>{repo.root}</Text>
       <Markdown text={rows.length === 0 ? '_no files_' : rows.join('\n')} />
     </Box>
   )
@@ -818,19 +559,6 @@ async function report($: EngineInterface) {
   return out.join('\n')
 }
 
-function settingsText(cfg: PulseConfig, host: PulseHost) {
-  return [
-    `theme: ${cfg.theme}   (${THEMES.join(' | ')})`,
-    `layout: ${cfg.layout}   (${LAYOUTS.join(' | ')})`,
-    `ide: ${cfg.ide}   (${ideChoices(host).join(' | ')})`,
-    `showChangedRepos: ${cfg.showChangedRepos}`,
-    `pipelineUrl: ${cfg.pipelineUrl === '' ? '(none)' : cfg.pipelineUrl}`,
-    `monthlyBudget: ${cfg.monthlyBudget > 0 ? `$${cfg.monthlyBudget}` : '(none)'}   (monthSpent <dollars> corrects what was spent so far)`,
-    `Change one with /farm-settings <key> <value>, e.g. /farm-settings theme neon`,
-  ].join('\n')
-}
-
-
 const failed = (err: unknown) => ({ text: `corpfarm: ${err instanceof Error ? err.message : String(err)}` })
 
 async function pulseCommand($: EngineInterface) {
@@ -839,23 +567,6 @@ async function pulseCommand($: EngineInterface) {
   if (!showsPanel(cfg.layout)) return { text }
   const opened = await $.ui.open({ id: PANE, title: 'Session pulse' })
   return { text: opened.isPlaced ? text : `(No pane here: ${opened.reason})\n\n${text}` }
-}
-
-async function settingsCommand($: EngineInterface, args: string) {
-  const cfg = await reloadConfig($) // the file may have been edited by hand
-  const host = await ensureHost($)
-  const m = /^\s*(\S+)(?:\s+([\s\S]*))?$/.exec(args)
-  if (m === null) {
-    const opened = await $.ui.open({ id: SETTINGS_PANE, title: 'Pulse settings' }).catch(() => ({ isPlaced: false }))
-    return { text: `${opened.isPlaced ? 'Settings pane opened.\n\n' : ''}${settingsText(cfg, host)}` }
-  }
-  const value = (m[2] ?? '').trim()
-  if (value === '' && !/^pipelineurl$/i.test(m[1] ?? '')) {
-    return { text: `Give a value: /farm-settings ${m[1]} <value>\n\n${settingsText(cfg, host)}` }
-  }
-  const res = /^monthspent$/i.test(m[1] ?? '') ? await saveSpent($, value) : await saveSetting($, m[1] ?? '', value)
-  await update($, note, () => null)
-  return { text: res.ok ? `Saved: ${res.text}` : `Not saved: ${res.text}` }
 }
 
 async function newRound($: EngineInterface) {
@@ -901,7 +612,6 @@ export const register: Register = (on, options) => {
     for (const spec of [
       { name: 'pulse', description: 'Show the session pulse: cost, usage, context, changed repos and the farm' },
       { name: 'hud', description: 'Open the farm panel' },
-      { name: 'farm-settings', description: 'Farmpulse settings: theme, layout, IDE, repos, pipeline', argumentHint: '[key value]' },
     ]) {
       await $.command.register(spec).catch(() => null) // a name already taken throws
     }
@@ -939,10 +649,6 @@ export const register: Register = (on, options) => {
 
   on('command.run', { command: 'hud' }, async $ => pulseCommand($).catch(failed)).catch(($, e, next) =>
     next.called ? next(e) : { text: 'corpfarm: /hud failed' },
-  )
-
-  on('command.run', { command: 'farm-settings' }, async ($, e) => settingsCommand($, e.args).catch(failed)).catch(($, e, next) =>
-    next.called ? next(e) : { text: 'corpfarm: /farm-settings failed' },
   )
 
   on('prompt.submit', async ($, e, next) => {
@@ -991,11 +697,10 @@ export const register: Register = (on, options) => {
     const cfg = await read($, configAtom)
     const { Text } = $.ui.resolve(e)
     if (!showsPanel(cfg.layout)) {
-      return <Text dimColor>{`The pane is off (layout: ${cfg.layout}). /farm-settings layout both turns it on.`}</Text>
+      return <Text dimColor>{`The pane is off (layout: ${cfg.layout}). Set Layout to both in this plugin's settings.`}</Text>
     }
     return draw($, e, false).catch(() => <Text dimColor>corpfarm could not draw</Text>)
   })
 
-  on('ui.render', { component: 'Pane', requestId: SETTINGS_PANE }, async ($, e) => drawSettings($, e))
   on('ui.render', { component: 'Pane', requestId: REPO_PANE }, async ($, e) => drawRepo($, e))
 }

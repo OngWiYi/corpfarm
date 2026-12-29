@@ -1,7 +1,7 @@
-// The PotatoCabbage pane (themes sakura and night): pixel cards on bg, one pink block, one primary button.
-// Off the terminal it draws the real pixel art; on the terminal the same colours in text cells.
+// The pane and the row above the prompt. Every theme is this one drawing with its own tokens and look:
+// sakura and night are PotatoCabbage pixel cards; modern, playful, clean and neon have their own.
 import type { FarmView, PixelName, Theme } from './ui-kit/index.mjs'
-import { checkerSvg, farmProgress, iconSvg, mascotSvg, meterSvg, seatText } from './ui-kit/index.mjs'
+import { checkerSvg, farmProgress, idleLevels, iconSvg, mascotSvg, meterSvg, seatText } from './ui-kit/index.mjs'
 
 export type Gauge = { key: string; label: string; left: number | null; note: string }
 export type RepoRow = { key: string; name: string; files: string[]; href: string | null; onOpen: () => unknown }
@@ -10,13 +10,16 @@ export type PaneData = {
   counters: string
   gauges: Gauge[]
   noLimit: boolean
-  onBudget: () => unknown
+  /** set only when a monthly budget is: takes the user's own figure for the month so far */
+  onSpent: ((value: string) => unknown) | null
   repos: RepoRow[] | null
   roundText: string
   view: FarmView | null
   message: string | null
   columns: number
-  onTheme: () => unknown
+  spent: string | null
+  extras: string[]
+  hasPlayers: boolean
   onSay: (text: string) => unknown
 }
 
@@ -24,6 +27,26 @@ export type PaneData = {
 const MAX_FILES = 6
 
 const WORDS: Record<string, string> = { building: 'BUILDING', ready: 'READY', failed: 'FAILED' }
+
+/** A bar of plain boxes, in the look's shape. It takes the width of what holds it. */
+function bar(E: any, t: Theme, left: number, fill: string) {
+  const { Box } = E
+  const d = t.design
+  if (t.look.meter === 'blocks') {
+    const n = Math.round(left / 10)
+    return (
+      <Box width="100%" gap={0.5}>
+        {Array.from({ length: 10 }, (_, i) => <Box key={`cell-${i}`} flexGrow={1} height={0.8} backgroundColor={i < n ? fill : d.tint} />)}
+      </Box>
+    )
+  }
+  const height = t.look.meter === 'line' ? 0.15 : 0.5
+  return (
+    <Box width="100%" height={height} backgroundColor={d.tint}>
+      <Box width={`${Math.round(left)}%`} height={height} backgroundColor={fill} />
+    </Box>
+  )
+}
 
 /** A badge: a filled chip with its word, never colour alone. */
 function chip(E: any, t: Theme, tone: string, word: string, key?: string) {
@@ -35,11 +58,12 @@ function chip(E: any, t: Theme, tone: string, word: string, key?: string) {
 }
 
 export function cabbagePane(E: any, t: Theme, p: PaneData) {
-  const { Box, Text, Button, Link, Svg } = E
-  const d = t.design!
+  const { Box, Text, Button, Link, Input, Svg } = E
+  const d = t.design
+  const look = t.look
   const isArt = Svg !== undefined // the terminal has no Svg
-  const icon = (name: PixelName, size = 24) => (isArt ? <Svg source={iconSvg(name, d.ink)} alt="" width={size} height={size} /> : null)
-  const ink = (tone: string) => (tone === 'accent' ? d.ink : tone === 'ink' ? d.ink : (t as any)[tone])
+  const icon = (name: PixelName, size = 24) => (isArt && look.pixel ? <Svg source={iconSvg(name, d.ink)} alt="" width={size} height={size} /> : null)
+  const ink = (tone: string) => (look.pixel ? (tone === 'accent' || tone === 'ink' ? d.ink : (t as any)[tone]) : tone === 'bad' ? d.danger : tone === 'muted' ? d.inkMuted : d.ink)
   const glyph: Record<string, string> = { ok: t.icons.passed, bad: t.icons.failed, warn: t.icons.running, muted: t.icons.pending, accent: t.icons.plan, ink: t.icons.view }
 
   const checker = (key: string, top: string, bottom: string) =>
@@ -55,21 +79,17 @@ export function cabbagePane(E: any, t: Theme, p: PaneData) {
       <Text color={on}>{t.bar(left)}</Text>
     )
   // A level for a gauge: plain boxes, so it never depends on a picture loading.
-  const level = (left: number) =>
-    isArt ? (
-      <Box width="100%" height={0.5} backgroundColor={d.tint}>
-        <Box width={`${Math.round(left)}%`} height={0.5} backgroundColor={left > 20 ? d.pink : d.danger} />
-      </Box>
-    ) : (
-      meter(left)
-    )
-  // One card: ink outline, a tinted header strip, then the body. Cards never nest.
+  const level = (left: number, at: number) =>
+    isArt ? bar(E, t, left, left > 20 ? d[look.bars[at % look.bars.length]!] : d.danger) : meter(left)
+  // One card. Sakura's has a tinted header strip; clean has no box at all, only space and a small title.
   const card = (key: string, name: PixelName, title: string, side: unknown, body: unknown) => (
-    <Box key={key} flexDirection="column" borderStyle="bold" borderColor={d.ink} backgroundColor={d.surface}>
-      <Box backgroundColor={d.tint} paddingX={1} gap={1} alignItems="center" justifyContent="space-between">
+    <Box key={key} flexDirection="column" {...(look.frame === null ? {} : { borderStyle: look.frame, borderColor: look.pixel || look.frame === 'bold' ? d.ink : look.frame === 'double' ? d.pink : d.tint })} backgroundColor={d.surface}>
+      <Box backgroundColor={look.pixel ? d.tint : d.surface} paddingX={1} gap={1} alignItems="center" justifyContent="space-between">
         <Box gap={1} alignItems="center" flexShrink={1}>
           {icon(name)}
-          <Text color={d.ink} weight="bold" size="heading" wrap="truncate-end">{title}</Text>
+          {look.pixel || look.mascot
+            ? <Text color={d.ink} weight="bold" size="heading" wrap="truncate-end">{title}</Text>
+            : <Text color={d.inkMuted} weight={look.frame === null ? 'regular' : 'bold'} size="footnote" wrap="truncate-end">{title}</Text>}
         </Box>
         {side as never}
       </Box>
@@ -78,7 +98,17 @@ export function cabbagePane(E: any, t: Theme, p: PaneData) {
   )
 
   const v = p.view
-  const farm = v !== null && card(
+  const farm = v === null
+    ? card('farm-card', 'timer', 'The farm', <Text color={d.inkMuted} weight="bold">{look.rest}</Text>, [
+        <Text key="idle" color={d.inkMuted}>No turn running.</Text>,
+        ...idleLevels(p.extras, p.hasPlayers).map(l => (
+          <Box key={l.name} flexDirection="column">
+            <Text color={d.ink} weight="bold">{l.name}</Text>
+            <Text color={d.inkMuted} size="footnote">{`resting: ${l.resting.join(', ')}`}</Text>
+          </Box>
+        )),
+      ])
+    : card(
     'farm-card',
     v.state === 'running' ? 'timer' : v.tone === 'ok' ? 'check' : 'code',
     v.title,
@@ -135,27 +165,51 @@ export function cabbagePane(E: any, t: Theme, p: PaneData) {
     </Box>
   )))
 
+  const tag = (kind: string) => (kind === 'new' ? d.cabbage : kind === 'deleted' ? d.danger : d.potato)
+  const file = (f: string) => {
+    if (look.pixel) return <Text key={f} color={d.ink} wrap="truncate-middle">{f}</Text>
+    const [kind = '', ...rest] = f.split(': ')
+    return (
+      <Box key={f} gap={1}>
+        <Box flexShrink={0} width={8}>
+          {look.frame === null
+            ? <Text color={d.inkMuted}>{kind}</Text>
+            : <Text backgroundColor={tag(kind)} color={kind === 'edited' && t.name === 'modern' ? d.ink : d.onBright} weight="bold">{` ${kind} `}</Text>}
+        </Box>
+        <Box flexShrink={1}><Text color={d.ink} mono wrap="truncate-middle">{rest.join(': ')}</Text></Box>
+      </Box>
+    )
+  }
+  const headInk = look.pixel ? d.onBright : d.ink
+
   return (
     <Box flexDirection="column" backgroundColor={d.bg}>
-      <Box backgroundColor={d.pink} paddingX={1} gap={1} alignItems="center" justifyContent="space-between">
-        <Box gap={1} alignItems="center">
-          {isArt && <Svg source={mascotSvg()} alt="The PotatoCabbage mascot" width={44} height={44} />}
-          <Text color={d.onBright} weight="bold" size="title">{p.title}</Text>
+      {t.name === 'clean' ? (
+        <Box key="head" flexDirection="column" paddingX={1} paddingY={1}>
+          <Text color={d.ink} size="title">{p.spent ?? p.title}</Text>
+          {p.spent !== null && <Text color={d.inkMuted}>spent this chat</Text>}
         </Box>
-        <Button key="theme-flip" onPress={p.onTheme}>{t.name === 'night' ? 'Day' : 'Night'}</Button>
-      </Box>
-      {checker('checker', d.pink, d.bg)}
+      ) : (
+        <Box key="head" backgroundColor={d[look.head]} paddingX={1} gap={1} alignItems="center" justifyContent="space-between">
+          <Box gap={1} alignItems="center">
+            {isArt && look.mascot && <Svg source={mascotSvg()} alt="The PotatoCabbage mascot" width={44} height={44} />}
+            <Text color={headInk} weight="bold" size="title">{t.name === 'neon' ? p.title.toUpperCase() : p.title}</Text>
+          </Box>
+          {!look.pixel && p.spent !== null && <Text key="spent" backgroundColor={d.tint} color={d.ink} weight="bold">{` ${p.spent} spent `}</Text>}
+        </Box>
+      )}
+      {look.checker && checker('checker', d.pink, d.bg)}
       <Box flexDirection="column" gap={1} paddingX={1} paddingY={isArt ? 1 : 0}>
         {farm}
         {crew}
-        {card('session-card', 'heart', 'This chat', null, [
-          ...p.gauges.map(g => (
+        {card('session-card', 'heart', look.fuel, null, [
+          ...p.gauges.map((g, at) => (
             <Box key={g.key} flexDirection="column">
               <Box gap={1} justifyContent="space-between">
-                <Text color={d.ink} weight="bold">{g.label}</Text>
-                {g.left !== null && <Text color={g.left > 20 ? d.cyan : d.danger} mono tabular>{`${g.left}% left`}</Text>}
+                <Text color={d.ink} weight={look.frame === null ? 'regular' : 'bold'}>{t.name === 'playful' ? g.label.replace('5-hour limit', '5-hour snacks').replace('Weekly limit', 'Weekly snacks') : g.label}</Text>
+                {g.left !== null && <Text color={g.left > 20 ? d.cyan : d.danger} weight="bold" mono tabular>{`${g.left}% left`}</Text>}
               </Box>
-              {g.left !== null && level(g.left)}
+              {g.left !== null && level(g.left, at)}
               <Text color={d.inkMuted} size="footnote">{[g.left === null || g.left > 20 ? '' : 'running low', g.note].filter(Boolean).join(' · ')}</Text>
             </Box>
           )),
@@ -163,15 +217,14 @@ export function cabbagePane(E: any, t: Theme, p: PaneData) {
             <Box key="no-limit" flexDirection="column">
               <Text color={d.ink} weight="bold">Organization limit</Text>
               <Text color={d.inkMuted} size="footnote">Claude Code does not share it with plugins on this account.</Text>
-              <Box gap={1} flexWrap="wrap" alignItems="center">
-                <Button key="set-own-budget" onPress={p.onBudget}>Set a monthly budget</Button>
-                <Link href="https://claude.ai/settings/usage">See your usage in Claude</Link>
-              </Box>
+              <Text color={d.ink}>Set Monthly budget in this plugin's settings.</Text>
+              <Link href="https://claude.ai/settings/usage">See your usage in Claude</Link>
             </Box>
           ),
+          p.onSpent !== null && <Input key="set-spent" label="Spent so far this month" placeholder="copy it from Claude's usage page to be exact" value="" onSubmit={p.onSpent} />,
           <Text key="counters" color={d.inkMuted}>{p.counters}</Text>,
         ])}
-        {p.repos !== null && card('repos-card', 'bread', 'Files Claude changed', null, [
+        {p.repos !== null && card('repos-card', 'bread', look.files, null, [
           p.repos.length === 0 && <Text key="none" color={d.inkMuted}>{t.words.nothingChanged}</Text>,
           ...p.repos.map(r => (
             <Box key={r.key} flexDirection="column">
@@ -179,7 +232,7 @@ export function cabbagePane(E: any, t: Theme, p: PaneData) {
                 <Button key={`${r.key}-open`} onPress={r.onOpen}>{`Open ${r.name}`}</Button>
                 {r.href !== null && <Link href={r.href}>Pipeline</Link>}
               </Box>
-              {r.files.slice(0, MAX_FILES).map(f => <Text key={f} color={d.ink} wrap="truncate-middle">{f}</Text>)}
+              {r.files.slice(0, MAX_FILES).map(file)}
               {r.files.length > MAX_FILES && <Text color={d.inkMuted}>{`and ${r.files.length - MAX_FILES} more`}</Text>}
             </Box>
           )),
@@ -193,38 +246,54 @@ export function cabbagePane(E: any, t: Theme, p: PaneData) {
 
 export type RowData = { left: number | null; spent: string | null; columns: number }
 
-/** The row above the prompt in the same look: one bar, chat memory left and money spent. The words are text, so they show even where a picture does not. */
+/** The row above the prompt in the theme's look: chat memory left and money spent. The words are text, so they show even where a picture does not. */
 export function cabbageRow(E: any, t: Theme, p: RowData) {
   const { Box, Text, Svg } = E
-  const d = t.design!
+  const d = t.design
+  const look = t.look
   const isArt = Svg !== undefined
   const isLow = p.left !== null && p.left <= 20
   const isWide = p.columns >= 56
-  const fill = isLow ? d.danger : d.pink
+  const fill = isLow ? d.danger : d[look.bars[0]!]
   const word = p.left === null ? 'shows after the first reply' : `${p.left}% left${isLow ? ', running low' : ''}`
+  const label = t.name === 'neon' || look.pixel ? 'CHAT MEMORY' : 'Chat memory'
+  const meter = p.left !== null && isWide && (isArt ? (
+    <Box width={14} flexShrink={0} alignItems="center">{bar(E, t, p.left, fill)}</Box>
+  ) : (
+    <Text color={fill}>{t.bar(p.left)}</Text>
+  ))
+  const value = <Text color={p.left === null ? d.inkMuted : isLow ? d.danger : d.cyan} weight={p.left === null ? 'regular' : 'bold'} mono={p.left !== null} tabular wrap="truncate-end">{word}</Text>
+  const spent = p.spent !== null && (
+    <Box flexShrink={0}><Text backgroundColor={look.pixel || t.name === 'neon' ? d.pink : t.name === 'playful' ? d.surface : d.tint} color={look.pixel || t.name === 'neon' ? d.onBright : d.ink} weight="bold" mono tabular>{` ${p.spent} spent `}</Text></Box>
+  )
+  if (t.name === 'clean') {
+    return (
+      <Box key="cabbage-row" flexDirection="column" backgroundColor={d.surface} paddingX={1}>
+        <Box gap={1} justifyContent="space-between">
+          <Box flexShrink={1}>{p.left === null ? <Text color={d.inkMuted}>{`Chat memory ${word}`}</Text> : <Text color={isLow ? d.danger : d.ink} weight="bold" wrap="truncate-end">{`${word.replace(' left', '')} chat memory left`}</Text>}</Box>
+          {p.spent !== null && <Box flexShrink={0}><Text color={d.inkMuted} tabular>{`${p.spent} spent`}</Text></Box>}
+        </Box>
+        {p.left !== null && isArt && bar(E, t, p.left, fill)}
+      </Box>
+    )
+  }
   return (
     <Box
       key="cabbage-row"
-      backgroundColor={d.surface}
-      {...(isArt ? { borderStyle: 'bold', borderColor: d.ink } : {})}
+      backgroundColor={t.name === 'playful' ? d.sun : d.surface}
+      {...(isArt && look.frame !== null ? { borderStyle: look.frame, borderColor: look.pixel || look.frame === 'bold' ? d.ink : look.frame === 'double' ? d.pink : d.tint } : {})}
       paddingX={1}
       gap={1}
       alignItems="center"
       justifyContent="space-between"
     >
       <Box gap={1} alignItems="center" flexShrink={1}>
-        {isArt && <Svg source={mascotSvg()} alt="" width={22} height={22} />}
-        {isWide && <Text color={d.ink} weight="bold" wrap="truncate-end">CHAT MEMORY</Text>}
-        {p.left !== null && isWide && (isArt ? (
-          <Box width={14} height={0.5} flexShrink={0} backgroundColor={d.tint}>
-            <Box width={`${Math.round(p.left)}%`} height={0.5} backgroundColor={fill} />
-          </Box>
-        ) : (
-          <Text color={fill}>{t.bar(p.left)}</Text>
-        ))}
-        <Text color={p.left === null ? d.inkMuted : isLow ? d.danger : d.cyan} weight={p.left === null ? 'regular' : 'bold'} mono={p.left !== null} tabular wrap="truncate-end">{word}</Text>
+        {isArt && look.mascot && <Svg source={mascotSvg()} alt="" width={22} height={22} />}
+        {isWide && <Text color={d.ink} weight="bold" wrap="truncate-end">{label}</Text>}
+        {meter}
+        {value}
       </Box>
-      {p.spent !== null && <Box flexShrink={0}><Text backgroundColor={d.pink} color={d.onBright} weight="bold" mono tabular>{` ${p.spent} spent `}</Text></Box>}
+      {spent}
     </Box>
   )
 }

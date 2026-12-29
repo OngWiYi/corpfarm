@@ -25,12 +25,12 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await ui.unmount()
   })
 
-  test(`${surface}: no farm at work, no farm on the panel`, async ($: any, on: any) => {
+  test(`${surface}: no farm at work, the farm shows as resting`, async ($: any, on: any) => {
     seed(on, { run: null, workers: [], plan: { title: 'Ship', steps: [] } })
     const ui = await $.ui.mount({ ...PANE, surface })
     const text = await words(ui)
-    expect(text).toContain('This chat')
-    for (const w of ['Ship', 'idle', 'READY']) expect(text.includes(w)).toBe(false)
+    for (const w of ['This chat', 'The farm', 'resting', 'No turn running.', 'megalord']) expect(text).toContain(w)
+    for (const w of ['Ship', 'READY']) expect(text.includes(w)).toBe(false)
     await ui.unmount()
   })
 }
@@ -49,7 +49,18 @@ for (const theme of ['night', 'modern', 'playful', 'clean', 'neon']) {
   test(`${theme} draws the farm too`, async ($: any, on: any) => {
     seed(on, { run: RUN, workers: [], plan: null, config: { theme, layout: 'both', ide: 'auto', showChangedRepos: true, pipelineUrl: '' } })
     const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-    expect(await words(ui)).toContain('Fix login')
+    const text = await words(ui)
+    for (const w of ['Fix login', 'Chat memory', '62%']) expect(text).toContain(w)
+    expect(await ui.find({ key: 'theme-flip' })).toBeUndefined()
+    await ui.unmount()
+  })
+
+  test(`${theme}: the row above the prompt has chat memory and money`, async ($: any, on: any) => {
+    seed(on, { run: null, workers: [], plan: null, config: { theme, layout: 'both', ide: 'auto', showChangedRepos: true, pipelineUrl: '' } })
+    const ui = await $.ui.mount({ plugin: NAME, component: 'AbovePrompt', surface: 'desktop', props: { hasSurvey: false, isWorking: false, isCollapsed: false, bodyColumns: 80 } })
+    const text = await words(ui)
+    for (const w of ['62%', '$1.50']) expect(text).toContain(w)
+    expect((await ui.findAll({ type: 'Button' })).length).toBe(0)
     await ui.unmount()
   })
 }
@@ -113,6 +124,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     const text = await words(ui)
     for (const w of ['Organization limit', '55% left', 'what you can still spend, resets in 22d 0h']) expect(text).toContain(w)
     expect(text).not.toContain('does not share')
+    expect(await ui.find({ key: 'set-spent' })).toBeDefined()
     await ui.unmount()
   })
 

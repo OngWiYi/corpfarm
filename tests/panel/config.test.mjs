@@ -1,13 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  DEFAULTS, CONFIG_FILE_REL, CONFIG_KEYS, IDE_CHOICES, mergeConfig, validateValue, applySetting, showsPanel, showsBand,
+  DEFAULTS, CONFIG_KEYS, IDE_CHOICES, mergeConfig, validateValue, showsPanel, showsBand,
 } from '../../plugins/corpfarm/hooks/ui-kit/index.mjs'
 
 test('defaults are the documented ones', () => {
   assert.deepEqual({ ...DEFAULTS }, { theme: 'sakura', layout: 'both', ide: 'auto', showChangedRepos: true, pipelineUrl: '', monthlyBudget: 0 })
   assert.ok(Object.isFrozen(DEFAULTS))
-  assert.equal(CONFIG_FILE_REL, '.claude/corpfarm/config.json')
   assert.deepEqual([...CONFIG_KEYS], ['theme', 'layout', 'ide', 'showChangedRepos', 'pipelineUrl', 'monthlyBudget'])
   assert.deepEqual([...IDE_CHOICES], ['auto', 'webstorm', 'intellij', 'vscode', 'cursor', 'claude', 'notepadpp'])
 })
@@ -45,25 +44,6 @@ test('validateValue normalises strings and booleans', () => {
   assert.equal(validateValue('toString', 'x'), undefined) // not fooled by prototype keys
 })
 
-test('applySetting: ok, unknown key, invalid value', () => {
-  const ok = applySetting({ layout: 'panel' }, ' Theme ', 'neon')
-  assert.deepEqual(ok, { ok: true, key: 'theme', config: { ...DEFAULTS, layout: 'panel', theme: 'neon' } })
-  assert.equal(applySetting(null, 'showchangedrepos', 'off').config.showChangedRepos, false)
-  const unknown = applySetting(DEFAULTS, 'colour', 'red')
-  assert.equal(unknown.ok, false)
-  assert.match(unknown.error, /unknown setting "colour".*theme, layout/)
-  for (const [k, hint] of [
-    ['theme', /sakura, night, modern, playful, clean, neon/],
-    ['layout', /panel, band, both/],
-    ['ide', /auto, webstorm/],
-    ['showChangedRepos', /true or false/],
-    ['pipelineUrl', /http\(s\)/],
-  ]) {
-    const r = applySetting(DEFAULTS, k, 'ftp:bad value')
-    assert.equal(r.ok, false)
-    assert.match(r.error, hint)
-  }
-})
 
 test('showsPanel / showsBand', () => {
   assert.deepEqual(['panel', 'band', 'both', 'x'].map(showsPanel), [true, false, true, false])

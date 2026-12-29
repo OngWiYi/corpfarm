@@ -42,10 +42,10 @@ A project already splits and hands out work, so there the farm starts no bosses.
 ## The panel
 
 One panel beside the chat, in the PotatoCabbage design: *Sakura* by day, *Neon night* by night, one button to switch.
-It shows how full this chat is (chat memory), how much of your plan is left (5-hour and weekly limit, or your organization's spend limit when Claude Code reports it, which it does only behind a Claude apps gateway; else a monthly budget you set yourself with `/farm-settings monthlyBudget 100`), what was spent, the files Claude changed by name, and **only the farm at work**: its stage, every level with who works on what, what failed and what it needs from you. A finished result stays until you accept it, then the farm leaves the panel. The levels need Claude Code 2.1.358 or newer.
+It shows how full this chat is (chat memory), how much of your plan is left (5-hour and weekly limit, or your organization's spend limit when Claude Code reports it, which it does only behind a Claude apps gateway; else a monthly budget you set yourself in the plugin settings), what was spent, the files Claude changed by name, and **the farm**: its stage, every level with who works on what, what failed and what it needs from you. A finished result stays until you accept it, then the farm rests. The levels need Claude Code 2.1.358 or newer.
 Above the prompt there is one row in the same look: chat memory left and money spent.
 
-`/pulse` prints it (`/hud` does the same). `/farm-settings` sets theme (sakura, night, modern, playful, clean, neon), layout (panel, band, both), IDE, changed repos and pipeline link; choices are saved in `~/.claude/corpfarm/config.json`. More in [docs/panel.md](docs/panel.md).
+`/pulse` prints it (`/hud` does the same). Theme (sakura, night, modern, playful, clean, neon), layout (panel, band, both), IDE, changed repos, pipeline link and monthly budget are set in one place: the plugin's settings. Those reach chats on your own computer, not cloud chats. The farm always shows on the panel, resting when nothing runs. More in [docs/panel.md](docs/panel.md).
 
 ## Coming from dreamfarm, manifestfarm or farmpulse
 

@@ -13,10 +13,29 @@ const meter = (on, off) => (pctLeft) => {
 
 // PotatoCabbage: Sakura day and Neon night. Colours are the design system's tokens. Text cells only
 // here; the pixel art is in pixels.mjs. No emoji, capitals only in labels, and a state always has a word.
+// How a theme is laid out. `head` and `bars` name tokens; `meter` picks the bar's shape.
+const PIXEL = { frame: 'bold', head: 'pink', mascot: true, checker: true, pixel: true, meter: 'pixel', bars: ['pink', 'pink', 'pink'], fuel: 'This chat', files: 'Files Claude changed', rest: 'resting z z z' }
+const look = (l) => ({ ...PIXEL, mascot: false, checker: false, pixel: false, rest: 'resting 😴', ...l })
+const LOOKS = {
+  modern: look({ frame: 'round', head: 'bg', meter: 'pill', bars: ['pink', 'cabbage', 'purple'], fuel: 'WHAT IS LEFT', files: 'FILES CLAUDE CHANGED' }),
+  playful: look({ frame: 'bold', head: 'sun', mascot: true, meter: 'blocks', bars: ['pink', 'potato', 'cabbage'], fuel: 'Fuel left', files: 'Freshly baked' }),
+  clean: look({ frame: null, head: 'bg', meter: 'line', bars: ['ink', 'ink', 'ink'], fuel: 'WHAT IS LEFT', files: 'FILES CLAUDE CHANGED' }),
+  neon: look({ frame: 'double', head: 'bg', meter: 'blocks', bars: ['pink', 'cyan', 'cabbage'], fuel: 'FUEL CELLS', files: 'CHANGED FILES', rest: 'RESTING 😴' }),
+}
+const tokens = (bg, surface, tint, ink, inkMuted, pink, purple, onBright, onPurple, cyan, cabbage, potato, danger, sun = surface) =>
+  ({ bg, surface, tint, ink, inkMuted, pink, purple, onBright, onPurple, neonPink: pink, cyan, cabbage, potato, danger, sun })
+const DESIGNS = {
+  modern: tokens('#0f1220', '#181d31', '#2a3152', '#eef1ff', '#9aa3c7', '#7c8cff', '#c084fc', '#0f1220', '#1a0b2e', '#5eead4', '#38d6c4', '#3a2f63', '#ff7a9a'),
+  playful: tokens('#fff1d6', '#ffffff', '#ffe2ee', '#3b2150', '#7a5c86', '#ff5fa8', '#8b4dff', '#2a0f3a', '#ffffff', '#3b2150', '#3fbf6f', '#ffb020', '#c21d62', '#ffd23f'),
+  clean: tokens('#ffffff', '#ffffff', '#ececf0', '#17181c', '#6b6f7b', '#17181c', '#ececf0', '#ffffff', '#17181c', '#17181c', '#17181c', '#ececf0', '#b4232a'),
+  neon: tokens('#0b0418', '#14082b', '#2a1450', '#f5eaff', '#a48ce0', '#ff2bd6', '#7a5cff', '#0b0418', '#ffffff', '#00f0ff', '#39ff14', '#ffe600', '#ff3864'),
+}
+
 const cabbage = (c) => ({
   accent: c.pink, muted: c.inkMuted, ok: c.ink, warn: c.cyan, bad: c.danger, info: c.ink,
   border: 'bold',
   design: c,
+  look: PIXEL,
   icons: {
     repo: '■', new: '+', edit: '~', del: '-', pipeline: '»',
     cost: '$', usage: '♥', context: '✦', turns: '◆', tools: '◇', time: '◷',
@@ -147,8 +166,9 @@ export function theme(name) {
     name: key,
     accent: s.accent, muted: s.muted, ok: s.ok, warn: s.warn, bad: s.bad, info: s.info,
     border: s.border,
-    /** the design system's tokens; null for the plain themes */
-    design: s.design ?? null,
+    /** colour tokens and layout; sakura and night use the PotatoCabbage design system's */
+    design: { sun: s.design?.surface, ...(s.design ?? DESIGNS[key]) },
+    look: s.look ?? LOOKS[key],
     icons: { ...s.icons },
     words: { ...s.words },
     label: s.label,
@@ -156,7 +176,7 @@ export function theme(name) {
     /** colour for a "percent left" value: ok above 50, warn above 20, else bad */
     tone: (pctLeft) => {
       const p = clampPct(pctLeft)
-      if (s.design) return p > 20 ? s.design.ink : s.design.danger
+      if (s.design) return p > 20 ? s.design.ink : s.design.danger // sakura and night
       return p > 50 ? t.ok : p > 20 ? t.warn : t.bad
     },
   }
