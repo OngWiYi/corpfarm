@@ -124,7 +124,6 @@ for (const surface of ['terminal', 'desktop'] as const) {
     const text = await words(ui)
     for (const w of ['Organization limit', '55% left', 'what you can still spend, resets in 22d 0h']) expect(text).toContain(w)
     expect(text).not.toContain('does not share')
-    expect(await ui.find({ key: 'set-spent' })).toBeDefined()
     await ui.unmount()
   })
 
@@ -165,6 +164,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await $.session.measure({ ...usage, changed: ['cost'] }) // the same cost twice counts once
     const text = await words(ui)
     for (const w of ['Monthly budget', '75% left', 'about $25.00 of $100 spent on this computer']) expect(text).toContain(w)
+    expect(await ui.find({ key: 'set-spent' })).toBeDefined()
     expect(text).not.toContain('does not share')
     await ui.unmount()
   })
