@@ -8,5 +8,5 @@ export {
 export { addSpend, budgetRow, monthOf, openLedger, setSpent } from './budget.mjs'
 export { theme } from './theme.mjs'
 export { activeFarm, idleLevels, farmLines, farmProgress, farmWorkers, latest, seatText } from './farm.mjs'
-export { ICON_NAMES, iconSvg, mascotSvg, meterSvg, checkerSvg } from './pixels.mjs'
+export { ICON_NAMES, iconSvg, mascotSvg, meterSvg, checkerSvg, lineSvg } from './pixels.mjs'
 export { IDES, detectInstalled, locateInstalled, resolveIde, openCommand, ideEnv, withDefaults, expand, modKey, supportedOn } from './ide.mjs'

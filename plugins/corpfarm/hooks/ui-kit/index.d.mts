@@ -42,7 +42,7 @@ export type IconName =
 export type WordName = 'nothingChanged' | 'left' | 'allDone' | 'stalled' | 'openFailed' | 'opened'
 
 export type Design = Record<'bg' | 'surface' | 'tint' | 'ink' | 'inkMuted' | 'pink' | 'purple' | 'onBright' | 'onPurple' | 'neonPink' | 'cyan' | 'cabbage' | 'potato' | 'danger' | 'sun', string>
-export type Look = { frame: 'round' | 'bold' | 'double' | null; head: keyof Design; mascot: boolean; checker: boolean; pixel: boolean; meter: 'pixel' | 'pill' | 'blocks' | 'line'; bars: Array<keyof Design>; fuel: string; files: string; rest: string }
+export type Look = { art: boolean; frame: 'round' | 'bold' | 'double' | null; head: keyof Design; mascot: boolean; checker: boolean; pixel: boolean; meter: 'pixel' | 'pill' | 'blocks' | 'line'; bars: Array<keyof Design>; fuel: string; files: string; rest: string }
 export type Theme = {
   name: ThemeName
   accent: string; muted: string; ok: string; warn: string; bad: string; info: string
@@ -142,4 +142,5 @@ export const ICON_NAMES: readonly PixelName[]
 export function iconSvg(name: PixelName, ink: string): string
 export function mascotSvg(): string
 export function meterSvg(pct: number, colors: { ink: string; on: string; off: string }): string
+export function lineSvg(name: string, color: string): string
 export function checkerSvg(top: string, bottom: string): string

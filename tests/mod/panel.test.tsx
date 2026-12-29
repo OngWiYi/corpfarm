@@ -29,7 +29,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     seed(on, { run: null, workers: [], plan: { title: 'Ship', steps: [] } })
     const ui = await $.ui.mount({ ...PANE, surface })
     const text = await words(ui)
-    for (const w of ['This chat', 'The farm', 'resting', 'No turn running.', 'megalord']) expect(text).toContain(w)
+    for (const w of ['This chat', 'The farm', 'resting', 'the field is quiet', 'toxic-queen', 'megalord']) expect(text).toContain(w)
     for (const w of ['Ship', 'READY']) expect(text.includes(w)).toBe(false)
     await ui.unmount()
   })
@@ -44,6 +44,17 @@ test('the button speaks for the user', async ($: any, on: any) => {
   expect(said.join()).toContain('Go ahead')
   await ui.unmount()
 })
+
+for (const theme of ['modern', 'clean']) {
+  test(`${theme} is plain: the farm and its levels, no emoji`, async ($: any, on: any) => {
+    seed(on, { run: null, workers: [], plan: null, config: { theme, layout: 'both', ide: 'auto', showChangedRepos: true, pipelineUrl: '' } })
+    const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+    const text = await words(ui)
+    for (const w of ['The farm', 'megalord', 'gate']) expect(text).toContain(w)
+    expect(/\p{Extended_Pictographic}/u.test(text)).toBe(false)
+    await ui.unmount()
+  })
+}
 
 for (const theme of ['night', 'modern', 'playful', 'clean', 'neon']) {
   test(`${theme} draws the farm too`, async ($: any, on: any) => {

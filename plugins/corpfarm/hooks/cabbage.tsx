@@ -1,7 +1,7 @@
 // The pane and the row above the prompt. Every theme is this one drawing with its own tokens and look:
 // sakura and night are PotatoCabbage pixel cards; modern, playful, clean and neon have their own.
 import type { FarmView, PixelName, Theme } from './ui-kit/index.mjs'
-import { checkerSvg, farmProgress, idleLevels, iconSvg, mascotSvg, meterSvg, seatText } from './ui-kit/index.mjs'
+import { checkerSvg, farmProgress, idleLevels, iconSvg, lineSvg, mascotSvg, meterSvg, seatText } from './ui-kit/index.mjs'
 
 export type Gauge = { key: string; label: string; left: number | null; note: string }
 export type RepoRow = { key: string; name: string; files: string[]; href: string | null; onOpen: () => unknown }
@@ -27,6 +27,33 @@ export type PaneData = {
 const MAX_FILES = 6
 
 const WORDS: Record<string, string> = { building: 'BUILDING', ready: 'READY', failed: 'FAILED' }
+
+// The farm as it first looked: a face for every seat, and a crop that grows while its worker works.
+const FACES: Record<string, string> = {
+  'toxic-queen': '👸', megalord: '👑', marry: '📚', krisj: '🔍', micromanager: '📋', momager: '🧺', backstabber: '🗡️', 'tea-cup': '🍵',
+  reporter: '📣', dev: '🧑‍💻', qa: '🧪', ui: '🎀', music: '🎵', graphic: '🖼️', security: '🛡️', gate: '🚪',
+}
+const ROSTER = Object.keys(FACES)
+const LEVEL_FACES: Array<[string, string]> = [['Dream', '👸'], ['Level 1', '👑'], ['Level 2', '📋'], ['Level 3', '🌻'], ['Players', '🕹️']]
+const MARKS = { done: '✅', fail: '💥', stop: '💤', idle: '😴' }
+const ROLE_ICONS: Record<string, string> = {
+  'toxic-queen': 'bulb', megalord: 'target', marry: 'book', krisj: 'search', micromanager: 'clipboard', momager: 'users', backstabber: 'search',
+  'tea-cup': 'cup', reporter: 'megaphone', dev: 'code', qa: 'flask', ui: 'layout', music: 'music', graphic: 'image', security: 'shield', gate: 'gate',
+}
+const LEVEL_ICONS: Array<[string, string]> = [['Dream', 'bulb'], ['Level 1', 'target'], ['Level 2', 'clipboard'], ['Level 3', 'code'], ['Players', 'gamepad']]
+const TURN_ICONS: Record<string, string> = { play: 'gamepad', tickets: 'ticket', plan: 'map', build: 'hammer' }
+const CARD_ICONS: Record<string, string> = { heart: 'gauge', bread: 'file', timer: 'sprout', check: 'done', code: 'sprout', sparkle: 'users' }
+const PLAIN_MARKS = { run: '▶', done: '✓', fail: '✕', stop: '–', idle: '·' }
+const GROW = ['🌱', '🌿', '🍓']
+const TURN: Array<[string, string, string[]]> = [
+  ['play', '🎮', ['farm-consumer']], ['tickets', '🎫', ['reporter']],
+  ['plan', '🧠', ['megalord', 'micromanager', 'backstabber', 'krisj', 'momager', 'tea-cup']], ['build', '🔨', ['dev', 'qa', 'ui', 'music', 'graphic', 'security', 'gate']],
+]
+/** A worker's crop by how long it has been at it: sprout, leaf, berry. */
+function crop(time: string) {
+  const [a = 0, b = 0] = time.split(/\D+/).filter(Boolean).map(Number)
+  return GROW[Math.min(2, Math.floor((time.includes('h') ? 9999 : a * 60 + b) / 30))]!
+}
 
 /** A bar of plain boxes, in the look's shape. It takes the width of what holds it. */
 function bar(E: any, t: Theme, left: number, fill: string) {
@@ -62,7 +89,7 @@ export function cabbagePane(E: any, t: Theme, p: PaneData) {
   const d = t.design
   const look = t.look
   const isArt = Svg !== undefined // the terminal has no Svg
-  const icon = (name: PixelName, size = 24) => (isArt && look.pixel ? <Svg source={iconSvg(name, d.ink)} alt="" width={size} height={size} /> : null)
+  const icon = (name: PixelName, size = 24) => (!isArt ? null : look.art ? <Svg source={iconSvg(name, d.ink)} alt="" width={size} height={size} /> : <Svg source={lineSvg(CARD_ICONS[name]!, d.inkMuted)} alt="" width={16} height={16} />)
   const ink = (tone: string) => (look.pixel ? (tone === 'accent' || tone === 'ink' ? d.ink : (t as any)[tone]) : tone === 'bad' ? d.danger : tone === 'muted' ? d.inkMuted : d.ink)
   const glyph: Record<string, string> = { ok: t.icons.passed, bad: t.icons.failed, warn: t.icons.running, muted: t.icons.pending, accent: t.icons.plan, ink: t.icons.view }
 
@@ -78,6 +105,7 @@ export function cabbagePane(E: any, t: Theme, p: PaneData) {
     ) : (
       <Text color={on}>{t.bar(left)}</Text>
     )
+  const line = (name: string, color: string, size = 15) => (isArt && !look.art ? <Svg source={lineSvg(name, color)} alt="" width={size} height={size} /> : null)
   // A level for a gauge: plain boxes, so it never depends on a picture loading.
   const level = (left: number, at: number) =>
     isArt ? bar(E, t, left, left > 20 ? d[look.bars[at % look.bars.length]!] : d.danger) : meter(left)
@@ -98,23 +126,60 @@ export function cabbagePane(E: any, t: Theme, p: PaneData) {
   )
 
   const v = p.view
-  const farm = v === null
-    ? card('farm-card', 'timer', 'The farm', <Text color={d.inkMuted} weight="bold">{look.rest}</Text>, [
-        <Text key="idle" color={d.inkMuted}>No turn running.</Text>,
-        ...idleLevels(p.extras, p.hasPlayers).map(l => (
-          <Box key={l.name} flexDirection="column">
-            <Text color={d.ink} weight="bold">{l.name}</Text>
-            <Text color={d.inkMuted} size="footnote">{`resting: ${l.resting.join(', ')}`}</Text>
-          </Box>
-        )),
-      ])
-    : card(
+  // The farm, always there and first: its field, this turn, then every level with each seat.
+  const levels = v === null || v.levels.length === 0 ? idleLevels(p.extras, p.hasPlayers) : v.levels
+  const seats = levels.flatMap(l => l.seats)
+  const atWork = seats.filter(s => s.state === 'run')
+  const harvested = seats.filter(s => s.state === 'done').length
+  const napping = levels.reduce((n, l) => n + l.resting.length, 0)
+  // Modern and clean are plain: the same farm in text marks, no emoji.
+  const art = look.art
+  const marks = art ? MARKS : PLAIN_MARKS
+  const plot = art
+    ? [...seats.map(s => (s.state === 'run' ? crop(s.time) : s.state === 'done' ? '🍓' : s.state === 'fail' ? '🥀' : '🟫')), ...Array<string>(napping).fill('🟫')].join(' ')
+    : [...seats.map(() => '■'), ...Array<string>(napping).fill('□')].join(' ')
+  const say = atWork.length ? (art ? 'growing… 🌱' : 'growing') : v?.state === 'review' ? (art ? 'harvest time! 🧺✨' : 'ready for you') : art ? 'zzz… the field is quiet 🐛' : 'the field is quiet'
+  const seatInk = { run: d.cyan, done: d.ink, fail: d.danger, stop: d.inkMuted, idle: d.inkMuted }
+  const seatWord = { run: '', done: '', fail: 'failed ', stop: 'stopped ', idle: '' }
+  const rank = (role: string) => (ROSTER.includes(role) ? ROSTER.indexOf(role) : ROSTER.length)
+  const seatRow = (key: string, role: string, label: string, state: keyof typeof seatInk, mark: string, note: string) => (
+    <Box key={key} gap={1} justifyContent="space-between">
+      <Box gap={1} flexShrink={1}>
+        {art ? <Text color={d.ink}>{FACES[role] ?? '🕹️'}</Text> : line(ROLE_ICONS[role] ?? 'gamepad', seatInk[state])}
+        <Text color={seatInk[state]} weight={state === 'run' ? 'bold' : 'regular'} wrap="truncate-end">{label}</Text>
+      </Box>
+      <Box gap={1} flexShrink={0}>
+        <Text color={seatInk[state]} mono tabular>{note}</Text>
+        {art || !isArt ? <Text color={seatInk[state]}>{mark}</Text> : line(state, seatInk[state])}
+      </Box>
+    </Box>
+  )
+
+  const farm = card(
     'farm-card',
-    v.state === 'running' ? 'timer' : v.tone === 'ok' ? 'check' : 'code',
-    v.title,
-    chip(E, t, v.tone, v.badge),
+    v === null ? 'timer' : v.state === 'running' ? 'timer' : v.tone === 'ok' ? 'check' : 'code',
+    `${art ? '🍓 ' : ''}${v === null ? 'The farm' : v.title}`,
+    v === null ? <Text color={d.inkMuted} weight="bold">{look.rest}</Text> : chip(E, t, v.tone, v.badge),
     [
-      v.stages.length > 0 && (
+      <Box key="field" flexDirection="column">
+        <Text color={d.ink}>{plot}</Text>
+        <Text color={d.inkMuted} size="footnote">{atWork.length || harvested ? `${atWork.length} growing · ${harvested} harvested · ${seats.length + napping - atWork.length - harvested} resting` : say}</Text>
+        {(atWork.length > 0 || harvested > 0) && <Text color={d.inkMuted} size="footnote">{say}</Text>}
+      </Box>,
+      p.hasPlayers && (
+        <Box key="turn" gap={1} flexWrap="wrap">
+          {TURN.map(([name, face, roles]) => {
+            const on = atWork.some(s => roles.includes(s.name.startsWith('player ') ? 'farm-consumer' : s.name))
+            return (
+              <Box key={name} gap={0.5} alignItems="center">
+                {line(TURN_ICONS[name]!, on ? d.cyan : d.inkMuted)}
+                <Text color={on ? d.cyan : d.inkMuted} weight={on ? 'bold' : 'regular'}>{`${art ? `${face} ` : ''}${name}${name === 'build' ? '' : ' ▸'}`}</Text>
+              </Box>
+            )
+          })}
+        </Box>
+      ),
+      v !== null && v.stages.length > 0 && (
         <Box key="stages" gap={2}>
           {v.stages.map(s => (
             <Text key={s.name} color={s.state === 'running' ? d.cyan : s.state === 'passed' ? d.ink : d.inkMuted} weight={s.state === 'running' ? 'bold' : 'regular'}>
@@ -123,47 +188,45 @@ export function cabbagePane(E: any, t: Theme, p: PaneData) {
           ))}
         </Box>
       ),
-      v.total > 0 && (
+      v !== null && v.total > 0 && (
         <Box key="progress" gap={1} alignItems="center" flexWrap="wrap">
           {v.unit === 'step' && meter((v.done / v.total) * 100, d.pink)}
           <Text color={d.ink}>{farmProgress(v)}</Text>
           <Text color={d.cyan} mono tabular>{v.time}</Text>
         </Box>
       ),
-      ...v.rows.map((r, i) => (
+      ...(v?.rows ?? []).map((r, i) => (
         <Box key={`row-${i}`} gap={1}>
           <Text color={ink(r.tone)} mono>{glyph[r.tone]}</Text>
           <Box flexShrink={1}><Text color={ink(r.tone)}>{r.text}</Text></Box>
         </Box>
       )),
-      <Text key="ask" color={d.inkMuted}>{v.ask}</Text>,
-      v.actions.length > 0 && (
+      v !== null && <Text key="ask" color={d.inkMuted}>{v.ask}</Text>,
+      v !== null && v.actions.length > 0 && (
         <Box key="actions" gap={1}>
           {v.actions.map(a => <Button key={a.key} variant="primary" onPress={() => p.onSay(a.text)}>{a.label}</Button>)}
         </Box>
       ),
+      ...levels.map(l => (
+        <Box key={l.name} flexDirection="column">
+          <Box gap={1} alignItems="center">
+            {line(LEVEL_ICONS.find(([k]) => l.name.startsWith(k))?.[1] ?? 'sprout', d.ink)}
+            <Text color={d.ink} weight="bold">{art ? `${LEVEL_FACES.find(([k]) => l.name.startsWith(k))?.[1] ?? '🌱'} ${l.name}` : l.name}</Text>
+          </Box>
+          {[
+            ...l.seats.map((seat, i) => ({ role: seat.name, at: i, seat })),
+            ...l.resting.map((role, i) => ({ role, at: i, seat: null })),
+          ]
+            .sort((x, y) => rank(x.role) - rank(y.role) || x.at - y.at)
+            .map(({ role, at, seat }) =>
+              seat === null
+                ? seatRow(`${role}-idle`, role, role, 'idle', marks.idle, 'idle')
+                : seatRow(`${role}-${at}`, role, seatText(seat), seat.state, seat.state === 'run' ? (art ? crop(seat.time) : PLAIN_MARKS.run) : marks[seat.state], seatWord[seat.state] + seat.time),
+            )}
+        </Box>
+      )),
     ],
   )
-
-  // The crew: every level, who works on what and for how long. The word says the state, not only the colour.
-  const seatInk = { run: d.cyan, done: d.ink, fail: d.danger, stop: d.inkMuted }
-  const seatMark = { run: t.icons.running, done: t.icons.passed, fail: t.icons.failed, stop: t.icons.idle }
-  const seatWord = { run: '', done: '', fail: 'failed ', stop: 'stopped ' }
-  const crew = v !== null && v.levels.length > 0 && card('crew-card', 'sparkle', 'The crew', null, v.levels.map(l => (
-    <Box key={l.name} flexDirection="column">
-      <Text color={d.ink} weight="bold">{l.name}</Text>
-      {l.seats.map((s, i) => (
-        <Box key={`${s.name}-${i}`} gap={1} justifyContent="space-between">
-          <Box gap={1} flexShrink={1}>
-            <Text color={seatInk[s.state]} mono>{seatMark[s.state]}</Text>
-            <Text color={seatInk[s.state]} weight={s.state === 'run' ? 'bold' : 'regular'} wrap="truncate-end">{seatText(s)}</Text>
-          </Box>
-          <Box flexShrink={0}><Text color={seatInk[s.state]} mono tabular>{seatWord[s.state] + s.time}</Text></Box>
-        </Box>
-      ))}
-      {l.resting.length > 0 && <Text color={d.inkMuted} size="footnote">{`resting: ${l.resting.join(', ')}`}</Text>}
-    </Box>
-  )))
 
   const tag = (kind: string) => (kind === 'new' ? d.cabbage : kind === 'deleted' ? d.danger : d.potato)
   const file = (f: string) => {
@@ -201,7 +264,6 @@ export function cabbagePane(E: any, t: Theme, p: PaneData) {
       {look.checker && checker('checker', d.pink, d.bg)}
       <Box flexDirection="column" gap={1} paddingX={1} paddingY={isArt ? 1 : 0}>
         {farm}
-        {crew}
         {card('session-card', 'heart', look.fuel, null, [
           ...p.gauges.map((g, at) => (
             <Box key={g.key} flexDirection="column">
@@ -289,6 +351,7 @@ export function cabbageRow(E: any, t: Theme, p: RowData) {
     >
       <Box gap={1} alignItems="center" flexShrink={1}>
         {isArt && look.mascot && <Svg source={mascotSvg()} alt="" width={22} height={22} />}
+        {isArt && !look.art && <Svg source={lineSvg('chat', d.inkMuted)} alt="" width={15} height={15} />}
         {isWide && <Text color={d.ink} weight="bold" wrap="truncate-end">{label}</Text>}
         {meter}
         {value}
