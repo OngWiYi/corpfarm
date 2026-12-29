@@ -14,12 +14,12 @@ const meter = (on, off) => (pctLeft) => {
 // PotatoCabbage: Sakura day and Neon night. Colours are the design system's tokens. Text cells only
 // here; the pixel art is in pixels.mjs. No emoji, capitals only in labels, and a state always has a word.
 // How a theme is laid out. `head` and `bars` name tokens; `meter` picks the bar's shape.
-const PIXEL = { frame: 'bold', head: 'pink', mascot: true, checker: true, pixel: true, meter: 'pixel', bars: ['pink', 'pink', 'pink'], fuel: 'This chat', files: 'Files Claude changed', rest: 'resting z z z' }
+const PIXEL = { art: true, frame: 'bold', head: 'pink', mascot: true, checker: true, pixel: true, meter: 'pixel', bars: ['pink', 'pink', 'pink'], fuel: 'This chat', files: 'Files Claude changed', rest: 'resting z z z' }
 const look = (l) => ({ ...PIXEL, mascot: false, checker: false, pixel: false, rest: 'resting 😴', ...l })
 const LOOKS = {
-  modern: look({ frame: 'round', head: 'bg', meter: 'pill', bars: ['pink', 'cabbage', 'purple'], fuel: 'WHAT IS LEFT', files: 'FILES CLAUDE CHANGED' }),
+  modern: look({ art: false, rest: 'resting', frame: 'round', head: 'bg', meter: 'pill', bars: ['pink', 'cabbage', 'purple'], fuel: 'WHAT IS LEFT', files: 'FILES CLAUDE CHANGED' }),
   playful: look({ frame: 'bold', head: 'sun', mascot: true, meter: 'blocks', bars: ['pink', 'potato', 'cabbage'], fuel: 'Fuel left', files: 'Freshly baked' }),
-  clean: look({ frame: null, head: 'bg', meter: 'line', bars: ['ink', 'ink', 'ink'], fuel: 'WHAT IS LEFT', files: 'FILES CLAUDE CHANGED' }),
+  clean: look({ art: false, rest: 'resting', frame: null, head: 'bg', meter: 'line', bars: ['ink', 'ink', 'ink'], fuel: 'WHAT IS LEFT', files: 'FILES CLAUDE CHANGED' }),
   neon: look({ frame: 'double', head: 'bg', meter: 'blocks', bars: ['pink', 'cyan', 'cabbage'], fuel: 'FUEL CELLS', files: 'CHANGED FILES', rest: 'RESTING 😴' }),
 }
 const tokens = (bg, surface, tint, ink, inkMuted, pink, purple, onBright, onPurple, cyan, cabbage, potato, danger, sun = surface) =>
@@ -70,11 +70,11 @@ const SPECS = {
     accent: '#c084fc', muted: '#94a3b8', ok: '#4ade80', warn: '#fbbf24', bad: '#f87171', info: '#38bdf8',
     border: 'round',
     icons: {
-      repo: '📦', new: '+', edit: '~', del: '−', pipeline: '🚀',
-      cost: '💰', usage: '🔋', context: '🧠', turns: '↻', tools: '⚙', time: '⏱',
+      repo: '■', new: '+', edit: '~', del: '−', pipeline: '»',
+      cost: '$', usage: '▰', context: '◎', turns: '↻', tools: '›', time: '·',
       done: '✓', todo: '○', progress: '◐', stalled: '◌', blocked: '⊘',
       pending: '○', running: '◐', passed: '●', failed: '✕', gate: '◆', idle: '·', plan: '▸', owner: '@',
-      session: '◆', view: '›', open: '↗', note: '💬',
+      session: '◆', view: '›', open: '»', note: '–',
     },
     label: (s) => s,
     bar: meter('█', '░'),
