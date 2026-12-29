@@ -29,7 +29,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     seed(on, { run: null, workers: [], plan: { title: 'Ship', steps: [] } })
     const ui = await $.ui.mount({ ...PANE, surface })
     const text = await words(ui)
-    for (const w of ['This chat', 'The farm', 'resting', 'No turn running.', 'megalord']) expect(text).toContain(w)
+    for (const w of ['This chat', 'The farm', 'resting', 'the field is quiet', 'toxic-queen', 'megalord']) expect(text).toContain(w)
     for (const w of ['Ship', 'READY']) expect(text.includes(w)).toBe(false)
     await ui.unmount()
   })

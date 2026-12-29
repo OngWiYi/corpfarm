@@ -13,7 +13,7 @@
         "name": "PotatoCabbage",
         "url": "https://github.com/OngWiYi"
       },
-      "version": "0.6.0"
+      "version": "0.7.0"
     }
   ],
   "description": "corpfarm: one plugin that shapes a goal or a plan, builds it with a farm of agents, and keeps every later change in the farm."

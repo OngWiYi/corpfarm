@@ -8,7 +8,7 @@ const PLANNERS = ['megalord', 'micromanager', 'backstabber']
 const CHECKERS = ['gate', 'strike']
 const BUILDERS = ['dev', 'qa', 'ui', 'security', 'music', 'graphic']
 const STEP_LABELS = ['check', 'accept', 'running', 'replan', 'splice', 'finish', 'krisj', 'tea-cup', 'momager', 'marry', 'reporter']
-const ROLES = new Set([...PLANNERS, ...CHECKERS, ...BUILDERS, ...STEP_LABELS])
+const ROLES = new Set(['toxic-queen', ...PLANNERS, ...CHECKERS, ...BUILDERS, ...STEP_LABELS])
 const PLAYERS = ['farm-consumer', 'reporter', 'marry']
 const QUIET_MS = 120000 // a run with nobody at work for this long is not shown
 
@@ -35,10 +35,11 @@ const stageOf = (w) => (w.task === 'final' || (w.role === 'gate' && !w.task) ? 2
 // Who sits where. Workflow steps that are a gate or momager under another label take that seat.
 const SEAT = { check: 'gate', accept: 'gate', running: 'gate', splice: 'gate', finish: 'gate', strike: 'gate', replan: 'momager' }
 const FIELD = ['dev', 'qa', 'ui', 'music', 'graphic', 'security', 'gate']
-const GOAL_CREW = [['Level 1, the result', ['megalord', 'marry']], ['Level 2, the control', ['micromanager', 'backstabber', 'reporter']], ['Level 3, the field', FIELD]]
+const DREAM = ['Dream', ['toxic-queen']]
+const GOAL_CREW = [DREAM, ['Level 1, the result', ['megalord', 'marry']], ['Level 2, the control', ['micromanager', 'backstabber', 'reporter']], ['Level 3, the field', FIELD]]
 const PLAN_CREW = [['Level 1, the result', ['krisj', 'marry']], ['Level 2, the control', ['momager', 'tea-cup']], ['Level 3, the field', FIELD]]
 const LOOP_CREW = [['Players', ['farm-consumer']], ...GOAL_CREW]
-const CORE = ['megalord', 'marry', 'micromanager', 'backstabber', 'krisj', 'momager', 'tea-cup', 'dev', 'qa', 'ui', 'security', 'gate']
+const CORE = ['toxic-queen', 'megalord', 'marry', 'micromanager', 'backstabber', 'krisj', 'momager', 'tea-cup', 'dev', 'qa', 'ui', 'security', 'gate']
 
 /** The levels: each seat that worked in this run, with its true state, and the names of those resting. */
 function levelsOf(crew, workers, now, extras) {
