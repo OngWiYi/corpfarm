@@ -15,8 +15,6 @@ export const DEFAULTS = Object.freeze({
   monthlyBudget: 0,
 })
 
-export const CONFIG_FILE_REL = '.claude/corpfarm/config.json'
-
 const oneOf = (allowed) => (v) => {
   if (typeof v !== 'string') return undefined
   const s = v.trim().toLowerCase()
@@ -73,27 +71,6 @@ export function mergeConfig(...layers) {
     }
   }
   return out
-}
-
-/**
- * Apply one text setting (e.g. `/farm-settings theme neon`).
- * Returns the new config, or an error message listing what is allowed.
- */
-export function applySetting(config, key, value) {
-  const k = CONFIG_KEYS.find((c) => c.toLowerCase() === String(key).trim().toLowerCase())
-  if (k === undefined) return { ok: false, error: `unknown setting "${key}"; use one of: ${CONFIG_KEYS.join(', ')}` }
-  const v = validateValue(k, value)
-  if (v === undefined) return { ok: false, error: `invalid ${k} "${value}"; ${HINTS[k]}` }
-  return { ok: true, key: k, config: mergeConfig(config, { [k]: v }) }
-}
-
-const HINTS = {
-  theme: `use one of: ${THEMES.join(', ')}`,
-  layout: `use one of: ${LAYOUTS.join(', ')}`,
-  ide: `use one of: ${IDE_CHOICES.join(', ')}`,
-  showChangedRepos: 'use true or false',
-  monthlyBudget: 'use dollars a month, like 100, or none',
-  pipelineUrl: 'use an http(s) URL (with {repo}) or "" for none',
 }
 
 export const showsPanel = (l) => l === 'panel' || l === 'both'

@@ -16,7 +16,6 @@ export type ConfigKey = keyof Config
 export const DEFAULTS: Readonly<Config>
 /** defaults ← each layer; every key is validated, bad values and unknown keys are dropped. */
 export function mergeConfig(...layers: Array<Partial<Config> | Record<string, unknown> | null | undefined>): Config
-export const CONFIG_FILE_REL: '.claude/corpfarm/config.json'
 
 // additive
 export const CONFIG_KEYS: readonly ConfigKey[]
@@ -27,13 +26,6 @@ export const IDE_CHOICES: readonly (IdeId | 'auto')[]
 /** The normalised value (trimmed, lower-cased enums; 'true'/'on'/'yes'/'1' booleans), or undefined if invalid. */
 export function validateValue<K extends ConfigKey>(key: K, value: unknown): Config[K] | undefined
 export function validateValue(key: string, value: unknown): unknown
-/** One text setting, e.g. `/farm-settings theme neon`. */
-export function applySetting(
-  config: Partial<Config> | null | undefined,
-  key: string,
-  value: unknown,
-): { ok: true; key: ConfigKey; config: Config } | { ok: false; error: string }
-
 // the monthly budget
 export type Ledger = { month: string; total: number; seen: Array<{ id: string; usd: number }> }
 export function monthOf(ms: number): string
@@ -49,13 +41,14 @@ export type IconName =
 /** additive: theme-flavoured wording for common phrases */
 export type WordName = 'nothingChanged' | 'left' | 'allDone' | 'stalled' | 'openFailed' | 'opened'
 
-export type Design = Record<'bg' | 'surface' | 'tint' | 'ink' | 'inkMuted' | 'pink' | 'purple' | 'onBright' | 'onPurple' | 'neonPink' | 'cyan' | 'cabbage' | 'potato' | 'danger', string>
+export type Design = Record<'bg' | 'surface' | 'tint' | 'ink' | 'inkMuted' | 'pink' | 'purple' | 'onBright' | 'onPurple' | 'neonPink' | 'cyan' | 'cabbage' | 'potato' | 'danger' | 'sun', string>
+export type Look = { frame: 'round' | 'bold' | 'double' | null; head: keyof Design; mascot: boolean; checker: boolean; pixel: boolean; meter: 'pixel' | 'pill' | 'blocks' | 'line'; bars: Array<keyof Design>; fuel: string; files: string; rest: string }
 export type Theme = {
   name: ThemeName
   accent: string; muted: string; ok: string; warn: string; bad: string; info: string
   border: 'round' | 'single' | 'double' | 'bold' | null
-  /** the PotatoCabbage tokens; null for the plain themes */
-  design: Design | null
+  design: Design
+  look: Look
   icons: Record<IconName, string>
   label(s: string): string
   /** 10-cell meter in the theme's glyphs (clean wraps it in [ ]) */
@@ -132,6 +125,7 @@ export type FarmAction = { key: string; label: string; text: string }
 export type FarmSeat = { name: string; task: string; state: 'run' | 'done' | 'fail' | 'stop'; count: number; time: string }
 export type FarmLevel = { name: string; seats: FarmSeat[]; resting: string[] }
 export function seatText(s: FarmSeat): string
+export function idleLevels(extras?: string[], hasPlayers?: boolean): FarmLevel[]
 export type FarmView = {
   levels: FarmLevel[]
   kind: 'goal' | 'plan' | 'loop'; state: 'running' | 'review'; title: string; tone: FarmTone; badge: string; time: string

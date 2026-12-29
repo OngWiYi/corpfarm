@@ -89,6 +89,9 @@ export function activeFarm({ run = null, workers = [], plan = null, loop = null,
   return goalView('Trying a plan', mine, live, clock(now - Math.min(...mine.map((w) => w.at))), levelsOf(GOAL_CREW, mine, now, extras))
 }
 
+/** The levels while nothing runs: everyone resting. */
+export const idleLevels = (extras = [], hasPlayers = false) => levelsOf(hasPlayers ? LOOP_CREW : GOAL_CREW, [], 0, extras)
+
 const rowName = (w) => [w.role, w.task].filter(Boolean).join(' ')
 
 function loopView(loop, turn, time, levels) {
